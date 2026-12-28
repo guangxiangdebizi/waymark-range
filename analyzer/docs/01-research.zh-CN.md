@@ -1,6 +1,6 @@
-# 调研：检测 AI agent、行为生成与真人数据集
+[英文版](01-research.md)
 
-Research notes on browser signals, behavioral measurements and dataset permissions. The cited results belong to the individual studies. They are not results from this range.
+# 调研：检测 AI agent、行为生成与真人数据集
 
 核对日期：2026-12-23。**原文** 是来源自己写的内容；**推断** 是根据它得出的判断，来源没有这么说。
 

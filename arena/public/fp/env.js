@@ -2,6 +2,8 @@
 // each, so any difference between the answers belongs to the browser. A classic script, so importScripts can load it.
 (root => {
   'use strict';
+  // Fixed multilingual samples exercise font fallback. Changing them would change recorded measurements.
+  const OFFSCREEN_TEXT = 'Arena 0123 \u4e2d\u6587 \ud83d\ude03';
   /** 64-bit hash of a string or byte array (two 32-bit FNV-1a lanes); for comparing, not for security. */
   function hash(input) {
     const at = typeof input === 'string' ? i => input.charCodeAt(i) : i => input[i];
@@ -79,8 +81,8 @@
     c.probe('canvas', 'canvas.offscreen_hash', () => {
       const ctx = new g.OffscreenCanvas(220, 40).getContext('2d');
       ctx.fillStyle = '#f60'; ctx.fillRect(100, 1, 62, 20);
-      ctx.fillStyle = '#069'; ctx.font = '15px Arial, sans-serif'; ctx.fillText('Arena 0123 \u4e2d\u6587 \ud83d\ude03', 2, 15);
-      ctx.fillStyle = 'rgba(102,204,0,0.7)'; ctx.fillText('Arena 0123 \u4e2d\u6587 \ud83d\ude03', 4, 22);
+      ctx.fillStyle = '#069'; ctx.font = '15px Arial, sans-serif'; ctx.fillText(OFFSCREEN_TEXT, 2, 15);
+      ctx.fillStyle = 'rgba(102,204,0,0.7)'; ctx.fillText(OFFSCREEN_TEXT, 4, 22);
       return hash(ctx.getImageData(0, 0, 220, 40).data);
     });
     c.probe('fonts', 'fonts.offscreen_widths', () => { const ctx = new g.OffscreenCanvas(10, 10).getContext('2d'); return ['Arial', 'Segoe UI', 'Helvetica Neue', 'Roboto', 'PingFang SC', 'Microsoft YaHei', 'monospace', 'serif'].map(f => { ctx.font = `32px "${f}", sans-serif`; return Math.round(ctx.measureText('mmmMMWwli10').width * 1000) / 1000; }); });

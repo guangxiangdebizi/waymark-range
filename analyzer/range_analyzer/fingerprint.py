@@ -13,18 +13,25 @@ import json
 import re
 from typing import Any, Callable
 
+from .i18n import t
 from .schema import Session
 from .signals import SignalMap, SignalView
 
 Check = Callable[[SignalView, Session, dict[str, Any]], "bool | None"]
-CHECKS: dict[str, tuple[Check, str]] = {}
+CHECKS: dict[str, Check] = {}
 
 
-def check(name: str, description: str):
+def check(name: str):
     def register(func: Check) -> Check:
-        CHECKS[name] = (func, description)
+        CHECKS[name] = func
         return func
     return register
+
+
+def description(name: str) -> str:
+    if name.startswith("ctx_"):
+        return t("check.context", signal=name.removeprefix("ctx_").removesuffix("_mismatch"))
+    return t("check." + name)
 
 
 def truthy(value: Any) -> bool | None:
@@ -72,14 +79,14 @@ def os_family(text: Any) -> str | None:
     return None
 
 
-@check("webdriver_true", "navigator.webdriver 在任一上下文为真")
+@check("webdriver_true")
 def _webdriver(view, session, refs):
     seen = [truthy(v) for v in view.across_contexts("js", "webdriver").values()]
     seen = [v for v in seen if v is not None]
     return any(seen) if seen else None
 
 
-@check("headless_token", "UA 或 Client Hints 出现 Headless 字样")
+@check("headless_token")
 def _headless(view, session, refs):
     values = [view.get("http", "user_agent"), view.get("http", "ch_ua"),
               view.get("js", "user_agent")]
@@ -87,20 +94,20 @@ def _headless(view, session, refs):
     return any("headless" in v.lower() for v in values) if values else None
 
 
-@check("ua_http_js_mismatch", "HTTP 的 User-Agent 与主页面 navigator.userAgent 不同")
+@check("ua_http_js_mismatch")
 def _ua_http_js(view, session, refs):
     http, js = view.get("http", "user_agent"), view.get("js", "user_agent")
     return None if http is None or js is None else str(http) != str(js)
 
 
-@check("ua_brand_version_mismatch", "sec-ch-ua 的 Chromium 主版本与 UA 主版本不同")
+@check("ua_brand_version_mismatch")
 def _brand_version(view, session, refs):
     major = chrome_major(view.get("http", "user_agent") or view.get("js", "user_agent"))
     match = re.search(r'"Chromium";\s*v="(\d+)', str(view.get("http", "ch_ua") or ""))
     return None if major is None or match is None else int(match.group(1)) != major
 
 
-@check("os_mismatch", "UA、Client Hints、navigator.platform 指向不同操作系统")
+@check("os_mismatch")
 def _os(view, session, refs):
     families = {os_family(v) for v in (
         view.get("http", "user_agent"), view.get("js", "user_agent"),
@@ -125,11 +132,10 @@ def _cross_context(signal: str) -> Check:
 
 for _signal in ("user_agent", "platform", "languages", "timezone",
                 "hardware_concurrency", "device_memory", "webgl_renderer"):
-    CHECKS[f"ctx_{_signal}_mismatch"] = (
-        _cross_context(_signal), f"{_signal} 在主页面、iframe、worker 之间不一致")
+    CHECKS[f"ctx_{_signal}_mismatch"] = _cross_context(_signal)
 
 
-@check("language_mismatch", "Accept-Language 首选语言与 navigator.language 不同")
+@check("language_mismatch")
 def _language(view, session, refs):
     header, js = view.get("http", "accept_language"), view.get("js", "language")
     if not header or not js:
@@ -139,7 +145,7 @@ def _language(view, session, refs):
     return first.split("-")[0] != str(js).lower().split("-")[0]
 
 
-@check("software_renderer", "WebGL 渲染器是软件实现")
+@check("software_renderer")
 def _software(view, session, refs):
     value = view.get("js", "webgl_renderer")
     if value is None:
@@ -148,7 +154,7 @@ def _software(view, session, refs):
                           str(value).lower()))
 
 
-@check("window_geometry_impossible", "外窗口为 0 或小于内窗口")
+@check("window_geometry_impossible")
 def _geometry(view, session, refs):
     # Pinch zoom and overlay toolbars make this meaningless on touch devices.
     if session.device_class != "desktop":
@@ -163,7 +169,7 @@ def _geometry(view, session, refs):
     return any(i > o * 2.1 for i, o in zip(inner, outer))
 
 
-@check("notification_permission_conflict", "Notification.permission 与 Permissions API 冲突")
+@check("notification_permission_conflict")
 def _notification(view, session, refs):
     direct = view.get("js", "notification_permission")
     query = view.get("js", "permissions_notifications")
@@ -172,7 +178,7 @@ def _notification(view, session, refs):
     return str(direct) == "denied" and str(query) == "prompt"
 
 
-@check("touch_support_conflict", "移动设备 UA 但没有触摸点")
+@check("touch_support_conflict")
 def _touch(view, session, refs):
     points = as_number(view.get("js", "max_touch_points"))
     family = os_family(view.get("js", "user_agent") or view.get("http", "user_agent"))
@@ -181,23 +187,23 @@ def _touch(view, session, refs):
     return family in {"android", "ios"} and points == 0
 
 
-@check("automation_globals", "页面里发现自动化框架留下的全局变量")
+@check("automation_globals")
 def _globals(view, session, refs):
     return truthy(view.get("js", "automation_globals"))
 
 
-@check("devtools_side_effect", "采集端的调试协议副作用探针触发")
+@check("devtools_side_effect")
 def _devtools(view, session, refs):
     return truthy(view.get("js", "devtools_side_effect"))
 
 
-@check("replaced_natives", "浏览器自带函数被脚本换过（toString、调用错对象、原型循环等检查露馅）")
+@check("replaced_natives")
 def _replaced(view, session, refs):
     seen = view.all("js", "replaced_natives")
     return any(bool(v) for v in seen) if seen else None
 
 
-@check("language_header_early", "Chromium 的 Accept-Language 排在 Accept-Encoding 前面，说明请求头被覆盖过")
+@check("language_header_early")
 def _language_header(view, session, refs):
     if not chrome_major(view.get("http", "user_agent")):
         return None
@@ -209,7 +215,7 @@ def _language_header(view, session, refs):
     return any(seen) if seen else None
 
 
-@check("tls_engine_mismatch", "JA4 对应的引擎与 UA 声称的不符（需提供对照表）")
+@check("tls_engine_mismatch")
 def _tls(view, session, refs):
     ja4, ua = view.get("tls", "ja4"), view.get("http", "user_agent")
     expected = (refs.get("ja4_engine") or {}).get(str(ja4))
@@ -231,7 +237,7 @@ def extract(session: Session, signal_map: SignalMap,
             refs: dict[str, Any] | None = None) -> dict[str, float | None]:
     view = SignalView(session.fingerprints, signal_map)
     out: dict[str, float | None] = {}
-    for name, (func, _) in CHECKS.items():
+    for name, func in CHECKS.items():
         result = func(view, session, refs or {})
         out[f"fp_{name}"] = None if result is None else float(result)
     return out

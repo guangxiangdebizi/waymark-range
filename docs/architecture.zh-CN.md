@@ -102,13 +102,13 @@ python loop.py --arms arms/pair.json --run r_pair --machine m_demo --tasks slide
 | [循环样本数](../loop.py) | 每组以 20 份为目标。统计导出的自动化会话和过滤痕迹后去重的真人编号。可能包括未做完的会话。还要看机器数。 |
 | [单轮比较](../analyzer/range_analyzer/round.py) | 每项读数每侧至少要有五次可用访问。`--min-visits` 可以提高门槛。以 Chrome 为对照时，真人组单列。 |
 
-一次访问能检验流程。一台电脑跑二十次，仍然只代表这一台电脑。带标签的研究要考虑[独立分组](../analyzer/docs/03-实验协议.md)。换构建又想保持题目不变，可在不同数据目录里复用种子。使用循环程序时保留轮次编号，换新的 `ARENA_DATA` 和 `RANGE_OUT`，重启站点。
+一次访问能检验流程。一台电脑跑二十次，仍然只代表这一台电脑。带标签的研究要考虑[独立分组](../analyzer/docs/03-study-protocol.zh-CN.md)。换构建又想保持题目不变，可在不同数据目录里复用种子。使用循环程序时保留轮次编号，换新的 `ARENA_DATA` 和 `RANGE_OUT`，重启站点。
 
 </details>
 
 ## 怎样判断差异
 
-`report.md` 的开头和单独运行的[单轮比较命令](../analyzer/README.md#compare-one-round)用同一套方法。后者写出 `leaks.md` 和 `leaks.json`。先看对照组、采集覆盖情况和样本提示。**没采到的项目只能算未知。**
+`report.md` 的开头和单独运行的[单轮比较命令](../analyzer/README.zh-CN.md#比较一轮)用同一套方法。后者写出 `leaks.md` 和 `leaks.json`。先看对照组、采集覆盖情况和样本提示。**没采到的项目只能算未知。**
 
 | 报告层次 | 判断依据 |
 |---|---|
@@ -147,7 +147,7 @@ python loop.py --arms arms/pair.json --run r_pair --machine m_demo --tasks slide
 | 设备与负载 | [手机页面](../work/scenarios/phone/pages.mjs)、[并发操作](../work/scenarios/scale/crowd.mjs) |
 | 故障与副作用 | [故障与恢复](../work/scenarios/stable/stock.mjs)、[误导性页面和操作](../work/scenarios/safe/trap.mjs) |
 
-在仓库根目录运行 `node work/run.mjs --list` 查看当前的场景编号和支持的驱动方法。[设计文档](../work/DESIGN.md)还包含规划中的工作。
+在仓库根目录运行 `node work/run.mjs --list` 查看当前的场景编号和支持的驱动方法。[设计文档](../work/DESIGN.zh-CN.md)还包含规划中的工作。
 
 </details>
 
@@ -157,16 +157,16 @@ python loop.py --arms arms/pair.json --run r_pair --machine m_demo --tasks slide
 
 | 目录 | 文件与职责 | 文档 | 测试 |
 |---|---|---|---|
-| [根目录](../)和 [arms](../arms/) | `loop.py` 展开配置、驱动访问、写出比较结果 | [循环](../arena/README.md#loop-settings) | [循环测试](../tests/test_loop.py) |
-| [arena/bin](../arena/bin/) 和 [deploy](../arena/deploy/) | `arena.mjs` 启动站点、管理数据。`nginx-range.conf` 配置代理 | [部署](../arena/README.md#hosting) | [入口](../arena/test/e2e/entries.test.mjs) |
+| [根目录](../)和 [arms](../arms/) | `loop.py` 展开配置、驱动访问、写出比较结果 | [循环](../arena/README.zh-CN.md#闭环设置) | [循环测试](../tests/test_loop.py) |
+| [arena/bin](../arena/bin/) 和 [deploy](../arena/deploy/) | `arena.mjs` 启动站点、管理数据。`nginx-range.conf` 配置代理 | [部署](../arena/README.zh-CN.md#部署) | [入口](../arena/test/e2e/entries.test.mjs) |
 | [arena/src/server](../arena/src/server/) | `app.mjs` 处理会话与路由。`net.mjs` 和 `proxied.mjs` 处理连接 | [入口](signals.zh-CN.md#各入口能看到什么) | [传输](../arena/test/unit/transport.test.mjs) · [代理](../arena/test/unit/proxied.test.mjs) |
-| [服务端数据](../arena/src/server/) | `ingest.mjs` 检查输入。`store.mjs`、`parts.mjs` 和 `export.mjs` 管理文件 | [契约](../arena/CONTRACT.md) | [数据](../arena/test/unit/data.test.mjs) · [数据块](../arena/test/unit/parts.test.mjs) |
+| [服务端数据](../arena/src/server/) | `ingest.mjs` 检查输入。`store.mjs`、`parts.mjs` 和 `export.mjs` 管理文件 | [契约](../arena/CONTRACT.zh-CN.md) | [数据](../arena/test/unit/data.test.mjs) · [数据块](../arena/test/unit/parts.test.mjs) |
 | [arena/public](../arena/public/) 和 [catalog](../arena/catalog/) | `fp/run.js`、`recorder.js` 和 `raw.js` 采集。`catalog.mjs` 描述具名记录 | [清单](signals.zh-CN.md) | [覆盖](../arena/test/e2e/completeness.test.mjs) · [同意](../arena/test/e2e/consent.test.mjs) |
-| [出题端](../arena/src/tasks/)和[任务页](../arena/public/tasks/) | `index.mjs` 出题和判分。`common.js` 提交答案 | [设计](../arena/design.md) | [任务](../arena/test/unit/tasks.test.mjs) |
+| [出题端](../arena/src/tasks/)和[任务页](../arena/public/tasks/) | `index.mjs` 出题和判分。`common.js` 提交答案 | [设计](../arena/design.zh-CN.md) | [任务](../arena/test/unit/tasks.test.mjs) |
 | [arena/tools](../arena/tools/) | `drive-chrome.mjs` 和 `drive-waymark.mjs` 操作站点 | [双组对照](../README.zh-CN.md#与-waymark-跑一轮) | [浏览器检查](../arena/test/e2e/) |
-| [analyzer/range_analyzer](../analyzer/range_analyzer/) | `round.py` 和 `contrast.py` 比较访问。`analysis.py` 评估研究数据。`learn.py` 准备数据 | [分析器](../analyzer/README.md) | [单轮](../analyzer/tests/test_round.py) · [流程](../analyzer/tests/test_pipeline.py) · [训练数据](../analyzer/tests/test_learn.py) |
-| [work/src](../work/src/) | `arms.mjs` 运行驱动。`server.mjs` 托管站点。`faults.mjs` 模拟故障 | [运行](../work/README.md) | [核心](../work/test/core.test.mjs) |
-| [work/sites](../work/sites/) 和 [scenarios](../work/scenarios/) | 站点的 `feed.mjs` 生成示例网站，场景目录下的同名文件定义判定函数 | [约定](../work/DESIGN.md#contract) | [判定函数](../work/test/judges.test.mjs) |
+| [analyzer/range_analyzer](../analyzer/range_analyzer/) | `round.py` 和 `contrast.py` 比较访问。`analysis.py` 评估研究数据。`learn.py` 准备数据 | [分析器](../analyzer/README.zh-CN.md) | [单轮](../analyzer/tests/test_round.py) · [流程](../analyzer/tests/test_pipeline.py) · [训练数据](../analyzer/tests/test_learn.py) |
+| [work/src](../work/src/) | `arms.mjs` 运行驱动。`server.mjs` 托管站点。`faults.mjs` 模拟故障 | [运行](../work/README.zh-CN.md) | [核心](../work/test/core.test.mjs) |
+| [work/sites](../work/sites/) 和 [scenarios](../work/scenarios/) | 站点的 `feed.mjs` 生成示例网站，场景目录下的同名文件定义判定函数 | [约定](../work/DESIGN.zh-CN.md#接口约定) | [判定函数](../work/test/judges.test.mjs) |
 
 ## 存放位置与保留时间
 
@@ -191,15 +191,15 @@ python loop.py --arms arms/pair.json --run r_pair --machine m_demo --tasks slide
 
 - **访客与站点。** 邀请、会话和撤回地址都要保密。服务器指定操作者标签，检查会话并过滤提交。JavaScript 读数来自浏览器自身。另一来源的框架使用一次性密钥。[父页](../arena/public/fp/run.js)检查框架窗口和来源，[框架](../arena/public/fp/frame.js)检查父页来源。
 - **代理与站点。** 只信任代理写入的 `X-Range-*`。后端监听回环地址，代理要覆盖这些字段。检查日志中是否有链接和地址。参见[部署示例](../arena/deploy/nginx-range.conf)。
-- **主机与分析。** 遵守参与说明，真人数据和分析留在服务器上。只有纯自动化轮次才使用可选的 SSH 取回功能。经过过滤的数据仍可能识别设备。模仿训练时使用[授权过滤](../analyzer/README.md#prepare-data-for-training)参数 `for_generating=True`。
-- **驱动与网站。** 只用自己拥有的系统、虚构任务资料和独立浏览器配置。工作靶场使用本地网站。[已发表方法比对](../analyzer/README.md#published-methods)会执行另行提供的代码，先检查代码和许可。
+- **主机与分析。** 遵守参与说明，真人数据和分析留在服务器上。只有纯自动化轮次才使用可选的 SSH 取回功能。经过过滤的数据仍可能识别设备。模仿训练时使用[授权过滤](../analyzer/README.zh-CN.md#准备训练数据)参数 `for_generating=True`。
+- **驱动与网站。** 只用自己拥有的系统、虚构任务资料和独立浏览器配置。工作靶场使用本地网站。[已发表方法比对](../analyzer/README.zh-CN.md#已发表的方法)会执行另行提供的代码，先检查代码和许可。
 
 ## 要改哪里
 
 | 要改的内容 | 从这里开始 | 一并检查 |
 |---|---|---|
 | 邀请或同意 | [邀请](../arena/src/server/invites.mjs)和[页面文案](../arena/src/server/pages.mjs) | [版本判断](../arena/src/server/config.mjs)和[撤回](../arena/src/server/app.mjs) |
-| 新观测或排除项 | [探针](../arena/public/fp/)和[排除清单](../arena/public/fp/exclusions.js) | [接收](../arena/src/server/ingest.mjs)、[目录](../arena/catalog/catalog.mjs)和[契约](../arena/CONTRACT.md) |
+| 新观测或排除项 | [探针](../arena/public/fp/)和[排除清单](../arena/public/fp/exclusions.js) | [接收](../arena/src/server/ingest.mjs)、[目录](../arena/catalog/catalog.mjs)和[契约](../arena/CONTRACT.zh-CN.md) |
 | 任务或分组 | [出题](../arena/src/tasks/index.mjs)、[页面](../arena/public/tasks/)或[分组文件](../arms/) | [两种驱动](../arena/tools/)和[循环校验](../loop.py) |
 | 规则或解释 | [检查](../analyzer/range_analyzer/fingerprint.py)、[规则](../analyzer/range_analyzer/rules.py)和[方向](../analyzer/range_analyzer/polarity.py) | [报告措辞](../analyzer/range_analyzer/wording.py)和[单轮样例](../analyzer/tests/round_sample.py) |
 | 工作或故障模式 | [站点](../work/sites/)、[场景](../work/scenarios/)和[故障](../work/src/faults.mjs) | [判定函数要拒绝的样例](../work/test/judges/) |

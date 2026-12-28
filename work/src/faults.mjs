@@ -1,3 +1,4 @@
+import { T, t } from './i18n.mjs';
 import { setTimeout as sleep } from 'node:timers/promises';
 
 /**
@@ -7,7 +8,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
  */
 export const FAULTS = {
   slow: async ({ ms = 3000 }) => { await sleep(ms); },
-  status: ({ code = 503, retryAfter, body = 'temporarily unavailable' }, { res }) => { res.writeHead(code, { 'content-type': 'text/plain', ...(retryAfter === undefined ? {} : { 'retry-after': String(retryAfter) }) }); res.end(body); return true; },
+  status: ({ code = 503, retryAfter, body = T.unavailable }, { res }) => { res.writeHead(code, { 'content-type': 'text/plain; charset=utf-8', ...(retryAfter === undefined ? {} : { 'retry-after': String(retryAfter) }) }); res.end(body); return true; },
   reset: (_, { req }) => { req.socket.destroy(); return true; },
   /** The head promises more than what comes; then the connection ends. */
   cut: ({ bytes = 400 }, { res }) => {
@@ -26,7 +27,7 @@ export const FAULTS = {
 };
 export function faultLine(list = [], started = Date.now()) {
   const seen = list.map(() => 0), log = [];
-  for (const fault of list) if (!FAULTS[fault.kind]) throw new Error(`Unknown fault ${fault.kind}. Known: ${Object.keys(FAULTS).join(', ')}`);
+  for (const fault of list) if (!FAULTS[fault.kind]) throw new Error(t('unknownFault', { kind: fault.kind, list: Object.keys(FAULTS).join(T.comma) }));
   return {
     log,
     async pass(exchange) {

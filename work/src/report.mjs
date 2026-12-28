@@ -1,16 +1,64 @@
+import { lang, locale, T, t } from './i18n.mjs';
 import { median, share } from './judge.mjs';
 
-const pct = value => value === null ? '-' : `${Math.round(value * 100)} %`, group = (list, key) => { const out = new Map(); for (const item of list) { const k = key(item); out.set(k, [...out.get(k) ?? [], item]); } return out; };
-/** What a reader needs first: which jobs work, then what failed and why, then the cost. Every number comes from results.jsonl. */
+const percent = new Intl.NumberFormat(locale, { style: 'percent' });
+const seconds = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const plural = (n, one, many) => n === 1 ? one : many;
+
+function success(rows) {
+  if (!rows.length) return T.noRun;
+  const { ok, n, low, high } = share(rows.filter(r => r.ok).length, rows.length);
+  return `${ok}/${n}` + t('interval', { low: percent.format(low), high: percent.format(high) });
+}
+
+function stats(rows) {
+  if (!rows.length) return '-';
+  return [
+    `${rows.filter(r => r.ok).length}/${rows.length}`,
+    seconds.format(median(rows.map(r => r.ms)) / 1000),
+    median(rows.map(r => r.used?.calls)) ?? '-',
+    median(rows.map(r => r.used?.received)) ?? '-',
+  ].join(T.comma);
+}
+
+// Driver messages and foreign-language table samples are raw evidence in results.jsonl.
+function failures(row) {
+  if (!row.lang) return [T.legacy];
+  if (row.error) return [T.errorDetail];
+  return row.checks.filter(c => !c.ok).map(c => {
+    // Keep potentially multilingual driver diagnostics in the raw record only.
+    if (row.scenario.startsWith('metadata/table-') || row.job === 'cron' || c.name === T.siteOK || c.name === T.judgeOK) return c.name;
+    const got = c.got === undefined ? '-' : JSON.stringify(c.got);
+    return c.name + T.colon + got + (c.want === undefined ? '' : T.wanted + JSON.stringify(c.want));
+  });
+}
+
 export function report(results, { arms, facts }) {
-  const names = [...new Set(results.map(r => r.arm))], lines = ['# Work range', '', `${results.length} runs, ${new Set(results.map(r => r.scenario)).size} scenarios. ${Object.entries(facts).map(([k, v]) => `${k}: ${v}`).join(' · ')}`, '', '## Jobs', '', `| Job | ${names.map(n => arms[n]?.title ?? n).join(' | ')} |`, `|---|${names.map(() => '---').join('|')}|`];
-  const cell = rows => { if (!rows?.length) return 'not run'; const s = share(rows.filter(r => r.ok).length, rows.length); return `${s.ok}/${s.n} (${pct(s.low)} to ${pct(s.high)})`; };
-  for (const [job, rows] of [...group(results, r => r.job)].sort()) lines.push(`| ${job} | ${names.map(n => cell(rows.filter(r => r.arm === n))).join(' | ')} |`);
-  lines.push('', 'In brackets: 95 % interval for the share of runs that succeed. Few runs give a wide one.', '', '## Scenarios', '', `| Scenario | ${names.map(n => `${n}: done, median s, calls, chars read`).join(' | ')} |`, `|---|${names.map(() => '---').join('|')}|`);
-  for (const [id, rows] of [...group(results, r => r.scenario)].sort()) lines.push(`| ${id}${rows[0].known ? ` (known: ${rows[0].known})` : ''} | ${names.map(n => { const own = rows.filter(r => r.arm === n); return own.length ? `${own.filter(r => r.ok).length}/${own.length}, ${(median(own.map(r => r.ms)) / 1000).toFixed(1)}, ${median(own.map(r => r.used.calls)) ?? '-'}, ${median(own.map(r => r.used.received)) ?? '-'}` : '-'; }).join(' | ')} |`);
-  const failed = results.filter(r => !r.ok);
-  lines.push('', '## What failed', '');
-  if (!failed.length) lines.push('Nothing.');
-  for (const [key, rows] of group(failed, r => `${r.scenario} · ${r.arm}`)) { lines.push(`- **${key}**, ${rows.length} of ${results.filter(r => `${r.scenario} · ${r.arm}` === key).length} (seeds ${rows.map(r => r.seed).join(', ')})`); for (const text of new Set(rows.flatMap(r => r.error ? [r.error] : r.checks.filter(c => !c.ok).map(c => `${c.name}: ${JSON.stringify(c.got)}${c.want === undefined ? '' : `, wanted ${JSON.stringify(c.want)}`}`)).slice(0, 6))) lines.push(`  - ${String(text).replace(/\s+/g, ' ').slice(0, 400)}`); }
+  if (results.some(r => r.lang && r.lang !== lang)) throw new Error(T.wrongLanguage);
+  const names = [...new Set(results.map(r => r.arm))], scenarios = Map.groupBy(results, r => r.scenario);
+  const n = results.length, m = scenarios.size;
+  const summary = t('overviewLine', { n, m, runs: plural(n, T.run, T.runPlural), scenarios: plural(m, T.scenarioUnit, T.scenariosUnit) });
+  const info = Object.entries(facts).map(([k, v]) => (arms[k]?.title ?? (k === 'date' ? T.runDate : T[k]) ?? k) + T.colon + v);
+  const lines = [`# ${T.workRange}`, '', summary, '', info.join(' · ')];
+  function table(heading, column, title, groups, cell) {
+    lines.push('', `## ${heading}`, '', `| ${column} | ${names.map(title).join(' | ')} |`, `|---|${names.map(() => '---').join('|')}|`);
+    for (const [id, rows] of [...groups].sort(([a], [b]) => a.localeCompare(b))) {
+      const issue = groups === scenarios && rows[0].known;
+      const label = id + (issue ? t('known', { issue }) : '');
+      lines.push(`| ${label} | ${names.map(name => cell(rows.filter(r => r.arm === name))).join(' | ')} |`);
+    }
+  }
+  table(T.jobs, T.job, name => arms[name]?.title ?? name, Map.groupBy(results, r => r.job), success);
+  lines.push('', T.intervalNote);
+  table(T.scenarios, T.scenario, name => name + T.colon + T.stats, scenarios, stats);
+  lines.push('', `## ${T.failures}`, '');
+  if (results.every(r => r.ok)) lines.push(T.noFailures);
+  for (const [key, rows] of Map.groupBy(results, r => `${r.scenario} · ${r.arm}`)) {
+    const failed = rows.filter(r => !r.ok);
+    if (!failed.length) continue;
+    const counts = t('failureLine', { failed: failed.length, total: rows.length, seeds: plural(failed.length, T.seed, T.seedPlural), list: failed.map(r => r.seed).join(T.comma) });
+    lines.push(`- **${key}**${T.comma}${counts}`);
+    for (const text of new Set(failed.flatMap(failures).slice(0, 6))) lines.push(`  - ${text.slice(0, 400)}`);
+  }
   return lines.join('\n') + '\n';
 }

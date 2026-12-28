@@ -18,6 +18,7 @@ from collections import defaultdict
 from pathlib import Path
 from typing import Any, Callable, Iterable
 
+from .i18n import Parser, t
 from .raw import Surfaces, rows, stream
 
 # The names FingerprintJS 4.6.2 asks for (source "fonts").
@@ -113,7 +114,7 @@ FPJS: dict[str, tuple[Callable[[Record], Any], str]] = {
     "sessionStorage": (lambda r: "sessionStorage" in r.surface["page"], "surface sessionStorage"),
     "localStorage": (lambda r: "localStorage" in r.surface["page"], "surface localStorage"),
     "indexedDB": (lambda r: "indexedDB" in r.surface["page"], "surface indexedDB"),
-    "openDatabase": (lambda r: r.global_name("openDatabase"), "surface, names of window"),
+    "openDatabase": (lambda r: r.global_name("openDatabase"), "pub.source.window"),
     "cpuClass": (lambda r: absent(r["navigator.cpuClass"]), "navigator.cpuClass"),
     "platform": (lambda r: r["navigator.platform"], "navigator.platform"),
     "plugins": (lambda r: [{"name": p["name"]} for p in r["navigator.plugins"]["list"]], "navigator.plugins"),
@@ -138,12 +139,12 @@ FPJS: dict[str, tuple[Callable[[Record], Any], str]] = {
 }
 # What stands for a source without being the same number: the verdict and the reason.
 FPJS_OTHER = {
-    "canvas": ("own", "canvas.image, canvas.pixels, canvas.winding", "another picture is drawn: the same trait, but not the same picture"),
-    "webGlExtensions": ("own", "webgl.parameters, webgl.extensions, webgl.shader_precision, webgl.context_attributes, surface webgl(limits)", "the same readings with other names; its list of unsupported extensions is not kept"),
-    "domBlockers": ("partly", "page.hidden_by_filters", "9 class names instead of about 200 selectors of 45 filter lists; it asks for them only on phones and in Safari"),
-    "applePay": ("own", "platform.apple, surface", "the answer is kept, not its codes for the reasons"),
-    "privateClickMeasurement": ("own", "platform.apple, surface", "the same reading"),
-    "audioBaseLatency": ("own", "audio.context", "the number is kept always; it gives codes of its own except on Android and in Safari"),
+    "canvas": ("own", "canvas.image, canvas.pixels, canvas.winding", "pub.reason.canvas"),
+    "webGlExtensions": ("own", "webgl.parameters, webgl.extensions, webgl.shader_precision, webgl.context_attributes, surface webgl(limits)", "pub.reason.webGlExtensions"),
+    "domBlockers": ("partly", "page.hidden_by_filters", "pub.reason.domBlockers"),
+    "applePay": ("own", "platform.apple, surface", "pub.reason.applePay"),
+    "privateClickMeasurement": ("own", "platform.apple, surface", "pub.reason.privateClickMeasurement"),
+    "audioBaseLatency": ("own", "audio.context", "pub.reason.audioBaseLatency"),
 }
 
 
@@ -225,8 +226,8 @@ CREEP: dict[str, tuple[Callable[[Record], Any], str]] = {
     "navigator.appVersion": (named("navigator.appVersion"), "navigator.appVersion"), "navigator.doNotTrack": (lambda r: r["navigator.doNotTrack"], "navigator.doNotTrack"), "navigator.globalPrivacyControl": (named("navigator.globalPrivacyControl"), "navigator.globalPrivacyControl"),
     "navigator.maxTouchPoints": (named("navigator.maxTouchPoints"), "navigator.maxTouchPoints"), "navigator.vendor": (named("navigator.vendor"), "navigator.vendor"), "navigator.oscpu": (named("navigator.oscpu"), "navigator.oscpu"),
     "navigator.mimeTypes": (lambda r: r["navigator.mimeTypes"]["list"], "navigator.mimeTypes"), "navigator.plugins": (lambda r: [p["name"] for p in r["navigator.plugins"]["list"]], "navigator.plugins"),
-    "navigator.properties": (lambda r: names_of(r, "Navigator.prototype"), "surface, shape of Navigator.prototype"), "navigator.bluetoothAvailability": (lambda r: r["navigator.bluetooth.getAvailability()"].get("navigator.bluetooth.getAvailability()"), "surface navigator.bluetooth.getAvailability()"),
-    "windowFeatures.keys": (lambda r: [k for k in names_of(r, "window", False) if not NOT_OURS.match(k)], "surface, names of window"), "htmlElementVersion.keys": (lambda r: for_in(r, "HTMLHtmlElement.prototype"), "surface, shape of HTMLHtmlElement"),
+    "navigator.properties": (lambda r: names_of(r, "Navigator.prototype"), "pub.source.Navigator.prototype"), "navigator.bluetoothAvailability": (lambda r: r["navigator.bluetooth.getAvailability()"].get("navigator.bluetooth.getAvailability()"), "surface navigator.bluetooth.getAvailability()"),
+    "windowFeatures.keys": (lambda r: [k for k in names_of(r, "window", False) if not NOT_OURS.match(k)], "pub.source.window"), "htmlElementVersion.keys": (lambda r: for_in(r, "HTMLHtmlElement.prototype"), "pub.source.HTMLHtmlElement"),
     "css.computedStyle": (creep_style, "surface getComputedStyle(names)"),
     **{f"screen.{k}": (named(f"screen.{k}"), f"screen.{k}") for k in ("width", "height", "availWidth", "availHeight", "colorDepth", "pixelDepth")},
     "voices.local": (lambda r: creep_voices(r, True), "surface speechSynthesis.getVoices()"), "voices.remote": (lambda r: creep_voices(r, False), "surface speechSynthesis.getVoices()"),
@@ -251,21 +252,21 @@ CREEP_FORM: dict[str, Callable[[Any, Any], Any]] = {
 CREEP_LESS = {"canvasWebgl.parameters": lambda o, t: {k: v for k, v in o.items() if k in t}, "fonts.fontFaceLoadFonts": lambda o, t: [f for f in o if f in t or f in CREEP_WINDOWS_FONTS]}
 CREEP_WINDOWS_FONTS = {"Cambria Math", "Lucida Console", "Aldhabi", "Gadugi", "Myanmar Text", "Nirmala UI", "Leelawadee UI", "Javanese Text", "Segoe UI Emoji", "HoloLens MDL2 Assets", "Segoe MDL2 Assets", "Bahnschrift", "Ink Free", "Segoe Fluent Icons"}
 CREEP_OTHER = {
-    "navigator.userAgent, system, device, userAgentParsed, userAgentData, language": ("inputs", "navigator.*, navigator.userAgentData.highEntropy", "words it makes of values that are all there; not rebuilt one by one"),
-    "navigator.permissions, webgpu": ("inputs", "surface navigator.permissions.query(), navigator.gpu.requestAdapter()", "our list of permissions is longer; not rebuilt one by one"),
-    "headless.likeHeadless, stealth, platformEstimate": ("inputs", "surface, screen.*, css.system_colors, lies.frame_window, automation.chrome_object", "rules over values that are all there; not rebuilt one by one"),
-    "cssMedia": ("inputs", "media.queries, media.queries_more, media.stylesheet_agrees", "the same questions; its own style sheet was refused by this site"),
-    "css.system": ("own", "css.system_colors, fonts.system", "a shorter list of colours"),
-    "canvas2d": ("own", "canvas.image, canvas.pixels, canvas.text_metrics, canvas.flat_fill_errors", "other pictures"),
-    "canvasWebgl.pixels, dataURI": ("own", "webgl.render_hash", "another picture"), "canvasWebgl.gpu": ("inputs", "webgl.unmasked_renderer", "words made of the name of the card"),
-    "media.mimeTypes": ("own", "media.can_play, media.source_types, media.recorder, surface", "another list of formats"),
-    "consoleErrors, capturedErrors": ("own", "js.error_messages, js.error_stack", "other mistakes are provoked; this site forbids code from text, which its list needs"),
-    "clientRects, svg, fonts.pixelSizeSystemSum": ("own", "layout.rects, layout.emoji_rects, svg.text_rects", "other shapes are measured"),
-    "offlineAudioContext.binsSample, floatFrequencyDataSum, totalUniqueSamples": ("own", "audio.fingerprint, audio.silence_errors", "only the sum and the reduction are kept, not the samples"),
-    "lies, trash": ("own", "lies.*, surface, shape", "our own checks of the same idea; and every descriptor is there for new ones"),
-    "resistance": ("partly", "js.clock_step_ms, surface", "it guesses privacy browsers from timers, names and extensions it knows; no rule for that here"),
-    "features": ("inputs", "surface, shape; css.features", "a table of versions over names that are all there; not rebuilt"),
-    "workerScope": ("not checked", "the same names in the three workers", "its worker did not start on this site"),
+    "navigator.userAgent, system, device, userAgentParsed, userAgentData, language": ("inputs", "navigator.*, navigator.userAgentData.highEntropy", "pub.reason.navigator.userAgent"),
+    "navigator.permissions, webgpu": ("inputs", "surface navigator.permissions.query(), navigator.gpu.requestAdapter()", "pub.reason.navigator.permissions"),
+    "headless.likeHeadless, stealth, platformEstimate": ("inputs", "surface, screen.*, css.system_colors, lies.frame_window, automation.chrome_object", "pub.reason.headless.likeHeadless"),
+    "cssMedia": ("inputs", "media.queries, media.queries_more, media.stylesheet_agrees", "pub.reason.cssMedia"),
+    "css.system": ("own", "css.system_colors, fonts.system", "pub.reason.css.system"),
+    "canvas2d": ("own", "canvas.image, canvas.pixels, canvas.text_metrics, canvas.flat_fill_errors", "pub.reason.canvas2d"),
+    "canvasWebgl.pixels, dataURI": ("own", "webgl.render_hash", "pub.reason.canvasWebgl.pixels"), "canvasWebgl.gpu": ("inputs", "webgl.unmasked_renderer", "pub.reason.canvasWebgl.gpu"),
+    "media.mimeTypes": ("own", "media.can_play, media.source_types, media.recorder, surface", "pub.reason.media.mimeTypes"),
+    "consoleErrors, capturedErrors": ("own", "js.error_messages, js.error_stack", "pub.reason.consoleErrors"),
+    "clientRects, svg, fonts.pixelSizeSystemSum": ("own", "layout.rects, layout.emoji_rects, svg.text_rects", "pub.reason.clientRects"),
+    "offlineAudioContext.binsSample, floatFrequencyDataSum, totalUniqueSamples": ("own", "audio.fingerprint, audio.silence_errors", "pub.reason.offlineAudioContext.binsSample"),
+    "lies, trash": ("own", "lies.*, surface, shape", "pub.reason.lies"),
+    "resistance": ("partly", "js.clock_step_ms, surface", "pub.reason.resistance"),
+    "features": ("inputs", "surface, shape; css.features", "pub.reason.features"),
+    "workerScope": ("unchecked", "pub.source.workers", "pub.reason.workerScope"),
 }
 
 
@@ -286,8 +287,8 @@ def difference(ours: Any, theirs: Any) -> str:
         ours, theirs = ({k: d.get(k) for k in {**ours, **theirs} if not same(ours.get(k), theirs.get(k))} for d in (ours, theirs))
     elif isinstance(ours, list) and isinstance(theirs, list) and ours != theirs:
         a, b = [json.dumps(x) for x in ours], [json.dumps(x) for x in theirs]
-        ours, theirs = [x for x in a if x not in b] or "same entries, other order", [x for x in b if x not in a] or "same entries, other order"
-    return f"\tours {json.dumps(ours)[:300]}\ttheirs {json.dumps(theirs)[:300]}"
+        ours, theirs = [x for x in a if x not in b] or t("pub.order"), [x for x in b if x not in a] or t("pub.order")
+    return "\t" + t("pub.difference", ours=json.dumps(ours, ensure_ascii=False)[:300], theirs=json.dumps(theirs, ensure_ascii=False)[:300])
 
 
 def their_component(name: str, theirs: dict[str, Any]) -> Any:
@@ -302,10 +303,10 @@ def fp_agent_events(tables: list[dict[str, Any]]) -> dict[str, list[list[Any]]]:
     """page_load -> [[kind, element, ..., time]], in the form its feature code reads: mm md mu kd ku p i c sc se."""
     out: dict[str, list[tuple[float, int, list[Any]]]] = defaultdict(list)
     kinds = {"mousemove": "mm", "mousedown": "md", "mouseup": "mu", "keydown": "kd", "keyup": "ku", "paste": "p", "input": "i", "change": "c", "scroll": "sc", "scrollend": "se"}
-    for t in tables:
-        if t["type"] not in kinds:
+    for table in tables:
+        if table["type"] not in kinds:
             continue
-        kind, cols, n = kinds[t["type"]], t["cols"], t["n"]
+        kind, cols, n = kinds[table["type"]], table["cols"], table["n"]
         nothing: list[Any] = [None] * n
         for i in range(n):
             def get(name: str, i: int = i) -> Any:
@@ -323,7 +324,7 @@ def fp_agent_events(tables: list[dict[str, Any]]) -> dict[str, list[list[Any]]]:
                 fields = [get("scrollLeft"), get("scrollTop")]
             else:
                 fields = [""]
-            out[t["page_load"]].append((get("#") or 0, round(get("t") + (get("lag") or 0), 3), [kind, element, *fields]))
+            out[table["page_load"]].append((get("#") or 0, round(get("t") + (get("lag") or 0), 3), [kind, element, *fields]))
     return {load: [[*event, t] for _o, t, event in sorted(list_, key=lambda e: e[0])] for load, list_ in out.items()}
 
 
@@ -375,42 +376,52 @@ def fp_agent_vectors(code: Path, frames: list[list[Any]]) -> list[float]:
     return fv.extract_feature_vector()
 
 
+def source_label(source: str) -> str:
+    return t(source) if source.startswith("pub.source.") else source
+
+
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="range_analyzer published", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p = Parser(prog="range_analyzer published", description=t("pub.help"), formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("export", type=Path)
-    p.add_argument("--theirs", type=Path, help="theirs.json of arena/tools/published.mjs")
-    p.add_argument("--code", type=Path, help="local copy of the FP-Agent repository, for its feature code")
+    p.add_argument("--theirs", type=Path, help=t("pub.theirs"))
+    p.add_argument("--code", type=Path, help=t("pub.code"))
     args = p.parse_args(argv)
     sessions = [r["session_id"] for r in rows(args.export / "sessions.jsonl")]
     record, theirs = Record(args.export, sessions[-1]), json.loads(args.theirs.read_text(encoding="utf-8")) if args.theirs else None
     bad = 0
     for name, (build, source) in FPJS.items():
+        available = True
         try:
             ours = build(record)
         except (KeyError, ValueError, TypeError) as error:
-            ours = f"not in the record: {error!r}"
+            available = False
+            ours = t("pub.missing", error=error)
         said = their_component(name, theirs["fingerprintjs"]) if theirs else None
-        ok = same(ours, said) if theirs else not str(ours).startswith("not in the record")
+        ok = available and (not theirs or same(ours, said))
+        status = t("pub.same" if ok and theirs else "pub.there" if ok else "pub.different")
         bad += not ok
-        print(f"{'same' if ok and theirs else 'there' if ok else 'DIFFERENT'}\tFingerprintJS {name}\t{source}" + ("" if ok else difference(ours, said)))
+        print(f"{status}\tFingerprintJS {name}\t{source_label(source)}" + ("" if ok else difference(ours, said)))
     for name, (verdict, source, why) in FPJS_OTHER.items():
-        print(f"{verdict}\tFingerprintJS {name}\t{source}\t{why}")
+        print(f"{t('pub.' + verdict)}\tFingerprintJS {name}\t{source_label(source)}\t{t(why)}")
     for name, (build, source) in CREEP.items():
+        available = True
         try:
             ours = build(record)
         except (KeyError, ValueError, TypeError) as error:
-            ours = f"not in the record: {error!r}"
+            available = False
+            ours = t("pub.missing", error=error)
         section, key = name.split(".", 1)
         said = theirs["creepjs"][section][key] if theirs else None
         if theirs and name in CREEP_FORM and not isinstance(ours, str):
             said = CREEP_FORM[name](said, ours)
         if theirs and name in CREEP_LESS and not isinstance(ours, str):
             ours = CREEP_LESS[name](ours, said)
-        ok = same(ours, said) if theirs else not str(ours).startswith("not in the record")
+        ok = available and (not theirs or same(ours, said))
+        status = t("pub.same" if ok and theirs else "pub.there" if ok else "pub.different")
         bad += not ok
-        print(f"{'same' if ok and theirs else 'there' if ok else 'DIFFERENT'}\tCreepJS {name}\t{source}" + ("" if ok else difference(ours, said)))
+        print(f"{status}\tCreepJS {name}\t{source_label(source)}" + ("" if ok else difference(ours, said)))
     for name, (verdict, source, why) in CREEP_OTHER.items():
-        print(f"{verdict}\tCreepJS {name}\t{source}\t{why}")
+        print(f"{t('pub.' + verdict)}\tCreepJS {name}\t{source_label(source)}\t{t(why)}")
     if theirs and args.code:
         ours_by_load, checked = fp_agent_events(record.tables), 0
         used = [n for n in FPJS if n in theirs["fingerprintjs"]]
@@ -418,7 +429,9 @@ def main(argv: list[str] | None = None) -> int:
         b, _ = fp_agent_browser(args.code, {n: their_component(n, theirs["fingerprintjs"]) for n in used})
         differ = [i for i in range(len(b)) if not math.isclose(a[i], b[i], rel_tol=1e-12, abs_tol=1e-12)]
         bad += bool(differ)
-        print(f"{'same' if not differ else 'DIFFERENT'}\tFP-Agent browser: {len(b) - len(differ)} of {len(b)}\t" + ", ".join(sorted({n for n, at in index.items() for i in differ if at['start'] <= i < at['end']})))
+        names = sorted({n for n, at in index.items() for i in differ if at["start"] <= i < at["end"]})
+        print(t("pub.different" if differ else "pub.same"), t("pub.browser", matched=len(b) - len(differ), total=len(b)),
+              t("list").join(names), sep="\t")
         for page in theirs["frames"]:
             mine = ours_by_load.get(page["page_load"])
             a, b = fp_agent_vectors(args.code, without_clock_steps(mine)) if mine else None, fp_agent_vectors(args.code, without_clock_steps(page["frames"]))
@@ -426,8 +439,10 @@ def main(argv: list[str] | None = None) -> int:
             differ = [i for i in range(50) if a is None or not math.isclose(a[i], b[i], rel_tol=1e-6, abs_tol=3 if 30 <= i <= 42 and a[i] != -1 != b[i] else 1e-6)]
             checked += 1
             bad += bool(differ)
-            print(f"{'same' if not differ else 'DIFFERENT'}\tFP-Agent behaviour, {page['page']}: {50 - len(differ)} of 50" + "".join(f"\t#{i} ours {a and a[i]} theirs {b[i]}" for i in differ[:12]))
-        print(f"{checked} pages")
+            print(t("pub.different" if differ else "pub.same"),
+                  t("pub.behavior", page=page["page"], matched=50 - len(differ)),
+                  *(f"#{i} " + t("pub.difference", ours=a and a[i], theirs=b[i]) for i in differ[:12]), sep="\t")
+        print(t("pub.pages", count=checked))
     return 1 if bad else 0
 
 

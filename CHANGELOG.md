@@ -7,6 +7,7 @@ First public release. The arena, analyzer, comparison loop and work range now sh
 - Compare scripted Chrome with a supplied Waymark build on one computer. Local mode is the default. SSH requires explicit configuration. The loop can use the local test key without installing it system-wide.
 - Run seeded jobs against fictional sites. Judges use expected values, requests and receipts to check outcomes, including unintended writes. The work report lists results and failed checks by seed.
 - Fixed an observer effect in Chrome 156. Asking the parent window for a new frame’s property descriptors could give the frame’s lazy `Temporal` objects the parent’s prototypes. The recorder now asks the frame itself. It also documents the unused advertising APIs in this build.
+- English is the default for the site, its tasks, the made-up work sites and every report. `RANGE_LANG=zh` or `lang=zh` on an invitation gives the complete Chinese edition. The export records the language of a visit, and a comparison of visits in different languages says so.
 - Added public setup and hosting guides, synthetic network fixtures and contribution instructions.
 - The arena writes `arena_version` as release metadata. The JSONL contract remains v1. Consent stays at version 4 because it gates collection of the raw record. The analyzer training export keeps schema version 1. Existing sessions retain the version recorded when they began. The MCP clients still negotiate protocol `2025-06-18`.
 

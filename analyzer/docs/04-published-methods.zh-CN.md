@@ -1,10 +1,10 @@
-# 对照已发表的方法：每一项能不能从记录里算出来
+[英文版](04-published-methods.md)
 
-Historical method comparison from 0.4. Tables map published browser and behavior features to range readings and identify partial coverage. Optional comparisons need separately authorized local code. See the [notice](../../NOTICE.md).
+# 对照已发表的方法：每一项能不能从记录里算出来
 
 靶场 0.4 的方法对照。任务包括表单、搜索、阅读和购物。
 
-**做法：** 同一次访问里，让对方的代码在页面上直接读一遍，再只用我们导出的记录重算一遍，逐个数字比较。工具是 `arena/tools/published.mjs` 和 `python -m range_analyzer published`（用法见 [README](../README.md)）。对方的代码来自本机的 FP-Agent 仓库副本，里面带着 FingerprintJS 4.6.2 和它用的那一版 CreepJS。
+**做法：** 同一次访问里，让对方的代码在页面上直接读一遍，再只用我们导出的记录重算一遍，逐个数字比较。工具是 `arena/tools/published.mjs` 和 `python -m range_analyzer published`（用法见 [README](../README.zh-CN.md)）。对方的代码来自本机的 FP-Agent 仓库副本，里面带着 FingerprintJS 4.6.2 和它用的那一版 CreepJS。
 
 ## 结论
 

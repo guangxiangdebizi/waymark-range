@@ -1,6 +1,8 @@
+[Chinese edition](README.zh-CN.md)
+
 # Arena
 
-The site runs local tasks for invited people and test drivers. It records only after consent. See the [one-computer walkthrough](../README.md), [design and signal catalogue](design.md), [export contract](CONTRACT.md) and [third-party notice](../NOTICE.md). Participant pages use Chinese.
+The site runs local tasks for invited people and test drivers. It records only after consent. See the [one-computer walkthrough](../README.md), [design and signal catalogue](design.md), [export contract](CONTRACT.md) and [third-party notice](../NOTICE.md). The visitor site is **North Reef Test Site**.
 
 ## Local site
 
@@ -20,6 +22,12 @@ node bin/arena.mjs invite --type human --device desktop --run r_demo --tasks sli
 ```
 
 Use the printed `url` privately. The server stores a hash of the token. The operator chooses `actor` when creating the invitation. The visitor cannot change it. The recorder uses key categories and lengths. Never enter a real password or contact information. Review the consent language, including the optional model-training permission, before inviting someone.
+
+## Visit language
+
+English is the default. Start the server with `RANGE_LANG=zh` for Chinese or `RANGE_LANG=en` for English. Other values stop startup. Append `?lang=zh` or `?lang=en` to a private invitation URL to override the default. With no override, an existing visit keeps its language. No extra browser marker is set.
+
+The server records `lang` with each session and exports it along with `consent_lang` and `consent_version`. When a participant switches languages by reopening the same invitation during a visit, `lang_changed` flags the session. Compare visits in the same language and handle switches separately. Sessions from the original release used Chinese.
 
 ## Invitations and data
 
@@ -67,6 +75,7 @@ Defaults come from [config.mjs](src/server/config.mjs). Relative paths start in 
 
 | Environment variable | Default | Meaning |
 |---|---|---|
+| `RANGE_LANG` | `en` | Default language for visits and the catalogue renderer. Accepts `en` or `zh`. |
 | `ARENA_HOST` | `127.0.0.1` | Main bind address. Keep it on loopback in proxy mode. |
 | `ARENA_PORT` / `ARENA_FRAME_PORT` | 8443 / 8444 | Main and frame TCP ports |
 | `ARENA_ORIGIN` / `ARENA_FRAME_ORIGIN` | HTTPS localhost at the main port / same hostname at the frame port | Public origins used in links and frames |
@@ -107,4 +116,4 @@ SSH is opt-in and intended for agent-only exports. Set `RANGE_LOCAL=0`, `RANGE_H
 
 ## Tests and catalogue
 
-Run `npm test` and then `ARENA_CHROME=/path/to/chrome npm run test:e2e`. The latter runs files sequentially. After changing Chrome check `test/e2e/completeness.test.mjs` for new APIs. Explain exclusions in `public/fp/exclusions.js`. Edit `catalog/catalog.mjs` and run `npm run catalog` to regenerate the tables. For optional checks see `tools/sensitivity.mjs` and the [published-methods guide](../analyzer/README.md#published-methods).
+Run `npm test` and then `ARENA_CHROME=/path/to/chrome npm run test:e2e`. The latter runs files sequentially. After changing Chrome check `test/e2e/completeness.test.mjs` for new APIs. Explain exclusions in `public/fp/exclusions.js`. Feature IDs live in `catalog/catalog.mjs`. Edit the matching text in `i18n/en.mjs` and `i18n/zh.mjs`. Run `RANGE_LANG=en npm run catalog` and `RANGE_LANG=zh npm run catalog` to refresh the two design documents. Run both test commands in each language. For optional checks see `tools/sensitivity.mjs` and the [published-methods guide](../analyzer/README.md#published-methods).

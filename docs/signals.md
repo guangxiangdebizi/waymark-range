@@ -10,7 +10,7 @@ Look up a signal in Waymark Range 0.5.0, where the site reads it, what it can he
 - [Fonts and layout](#fonts-and-layout) · [Automation traces](#automation-traces) · [Storage marks](#storage-marks)
 - [API snapshots](#api-snapshots) · [Timing](#timing) · [Event records](#event-records)
 - [Pointer](#pointer) · [Keys](#keys) · [Touch](#touch)
-- [Scroll](#scroll) · [Focus](#focus)
+- [Scroll](#scroll) · [Focus](#focus) · [Exclusions](#exclusions)
 
 **Start with the session.** Check `entry`, `consent_version` and the task before comparing two values. A missing row, a failed read, an absent property and a measured `false` have different meanings. Any one observation can have several explanations.
 
@@ -409,3 +409,16 @@ The eight classes are `letter`, `digit`, `space`, `backspace` (also Delete), `en
 | `frames` | **Extra** · Five-second frame gap count, median, 95th percentile and maximum with visibility, focus and user activation | Spot background throttling or a stalled page | [recorder.js](../arena/public/recorder.js) |
 
 The recorder pauses `frames` and `motion` summaries after two minutes without other recorded activity.
+
+## Exclusions
+
+[exclusions.js](../arena/public/fp/exclusions.js) is the one list of what the site leaves out and why. The page obeys it when it reads and the server when it writes. The [completeness test](../arena/test/e2e/completeness.test.mjs) compares the list with what the installed browser offers and fails on anything that is neither recorded nor named there.
+
+| Reason | What stays out |
+|---|---|
+| Typed or copied | Typed text, selections, the clipboard and page text that can hold them. The record keeps the length and the class of a key. |
+| Address or key | Full addresses, cookie contents, session keys and links that could identify somebody. The number of cookies is kept. |
+| Needs a question | Location, camera, microphone, notifications, payment, Bluetooth, USB and similar devices. The site never asks. |
+| Changes the page | Listeners for `unload` and `beforeunload`, because listening alone changes how the page behaves. |
+| Nothing to learn | Values fixed by a specification, and objects that only describe what this page has made itself. |
+| Out of scope | Calls that belong to interest-based advertising. |

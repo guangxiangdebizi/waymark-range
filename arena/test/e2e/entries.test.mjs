@@ -1,3 +1,4 @@
+import { texts, defaultLang, format } from '../../i18n/index.mjs';
 // Two entries on one data directory: the one behind nginx, and the direct one that sees the connection itself.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,6 +8,7 @@ import { join } from 'node:path';
 import { parseClientHello } from '../../src/server/tls-parse.mjs';
 import { Mouse, READS_SYN, enter, launch, runAll, sleep, startArena, startBoth, trusting } from './helpers.mjs';
 
+const d = texts[defaultLang];
 let arena, browser;
 before(async () => { arena = await startBoth(); browser = await launch(); });
 after(async () => { await browser?.close(); await arena?.stop(); });
@@ -49,9 +51,9 @@ test('a person\'s link opens on the ordinary entry and moves to the direct one; 
   // The other entry neither writes into this session nor shows its tasks; withdrawal works on both.
   const cookie = (await page.context().cookies()).map(c => `${c.name}=${c.value}`).join('; '), before = fp.length;
   assert.equal((await call('POST', `${arena.proxied}/c/fingerprints`, { headers: { cookie }, body: '{}' })).status, 410);
-  assert.match((await call('GET', `${arena.proxied}/start`, { headers: { cookie } })).text, /正在选择线路/); assert.equal((await call('GET', `${arena.proxied}/mine`, { headers: { cookie } })).status, 200);
+  assert.ok((await call('GET', `${arena.proxied}/start`, { headers: { cookie } })).text.includes(d.route)); assert.equal((await call('GET', `${arena.proxied}/mine`, { headers: { cookie } })).status, 200);
   assert.equal(arena.rows(id, 'fingerprints').length, before);
-  assert.match((await call('POST', `${arena.proxied}/withdraw`, { headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: 'sure=yes' })).text, /已经删除/); assert.ok(!arena.sessions().includes(id));
+  assert.ok((await call('POST', `${arena.proxied}/withdraw`, { headers: { cookie, 'content-type': 'application/x-www-form-urlencoded' }, body: 'sure=yes' })).text.includes(d.removedTitle)); assert.ok(!arena.sessions().includes(id));
 });
 
 test('where the direct port cannot be reached, the same links go on over the ordinary entry', async () => {
@@ -84,8 +86,14 @@ test('one link for many people: each gets a code, keeps it, and can only delete 
   assert.notEqual(arena.row(one).participant_id, arena.row(two).participant_id);
   await a.goto(link.url); await a.click('#resume'); await a.waitForURL('**/start'); await a.waitForSelector('html[data-arena-ready]'); assert.equal(arena.sessions().filter(s => !seen.has(s)).length, 2, 'the same browser goes on where it was');
   await runAll(a, new Mouse(a)); const personal = await a.locator('#personal').textContent();
-  assert.match(await a.locator('#standing').textContent(), /自动化或调试痕迹（devtools_client、(headless、)?webdriver）/, 'this browser is under Playwright, so it is no baseline');
-  await a.goto(`${new URL(a.url()).origin}/progress`); assert.match(await a.locator('#progress').textContent(), /human\/plain-chrome电脑\s*0\s*0 份，还差 20/);
+  const traces = arena.row(one).automation_traces;
+  assert.match(traces.join(','), /^devtools_client,(headless,)?webdriver$/);
+  assert.equal(await a.locator('#standing').textContent(), format(d.excluded, { traces: traces.join(d.join) }) + d.progress);
+  await a.goto(`${new URL(a.url()).origin}/progress`);
+  const desktop = a.locator('#progress li').first();
+  assert.equal(await desktop.locator('.head').textContent(), 'human/plain-chrome' + d.devices.desktop);
+  assert.equal(await desktop.locator('progress').getAttribute('value'), '0');
+  assert.equal(await desktop.locator('.count').textContent(), format(d.groups, { n: 0 }) + format(d.missing, { n: 20 }));
   await enter(a, link.url); const again = arena.sessions().find(s => !seen.has(s) && s !== one && s !== two); assert.equal(arena.row(again).participant_id, arena.row(one).participant_id, 'the second time it is still the same person');
   const token = link.url.split('/i/')[1], form = { 'content-type': 'application/x-www-form-urlencoded' };
   assert.equal((await call('POST', `${arena.proxied}/withdraw`, { headers: form, body: `token=${token}&sure=yes` })).status, 403, 'the shared link alone deletes nobody');
@@ -109,14 +117,56 @@ test('exports name the entry and say how many groups are missing', async () => {
 test('QUIC: Chromium\'s first packets are read and it carries on over HTTP/2 at once', async t => {
   const own = await startArena({ NAME: '127.0.0.1' });
   try {
+    await browser.close();
     const b = await launch(trusting(own));
     try {
       const page = await (await b.newContext()).newPage(); await enter(page, own.invite('--type', 'agent', '--tool', 'plain-chrome-cdp').url); await sleep(700);
       const id = own.sessions()[0], fp = own.rows(id, 'fingerprints'), get = n => fp.find(r => r.name === n)?.value;
       assert.match(get('quic.ja4') ?? own.log.join(''), /^q13[di]\d{4}h3_[0-9a-f]{12}_[0-9a-f]{12}$/); assert.deepEqual(get('quic.alpn'), ['h3']); assert.equal(get('quic.initial').version, 'v1'); assert.ok(get('quic.transport_parameters').initial_max_data > 0);
       assert.equal(fp.filter(r => r.name === 'quic.ja4').length, 1); assert.equal(own.row(id).quic_seen, true); assert.ok(fp.every(r => r.name !== 'http.version' || ['2', '1.1'].includes(r.value)));
-      const started = Date.now(); await page.goto(`${own.origin}/tasks/slider`); assert.ok(Date.now() - started < 3000); assert.match(await page.locator('h1').textContent(), /第 1 次/);
+      const started = Date.now(); await page.goto(`${own.origin}/tasks/slider`); assert.ok(Date.now() - started < 3000); assert.equal(await page.locator('#track').getAttribute('data-round'), '1');
       t.diagnostic(`${get('quic.ja4')} ${JSON.stringify(get('quic.initial'))}`);
     } finally { await b.close(); }
   } finally { await own.stop(); }
+});
+
+test('an invitation overrides the server language through forms, entry changes, export and withdrawal', async () => {
+  const lang = defaultLang === 'en' ? 'zh' : 'en', local = texts[lang];
+  const { url } = arena.invite('--type', 'human', '--shared', '--tasks', 'read', '--run', 'r_language');
+  const invitation = `${url}?lang=${lang}`, token = new URL(url).pathname.slice(3);
+  const form = { 'content-type': 'application/x-www-form-urlencoded' };
+  const check = response => {
+    assert.equal(response.status, 200);
+    assert.ok(response.text.includes(`<html lang="${lang === 'zh' ? 'zh-CN' : 'en'}"`));
+    assert.ok(response.text.includes(local.site));
+    assert.ok(!response.text.includes(d.site));
+    if (lang === 'en') assert.doesNotMatch(response.text, /\p{Script=Han}/u);
+  };
+  assert.equal((await call('GET', url + '?lang=fr')).status, 400);
+  const consent = await call('GET', invitation);
+  check(consent);
+  assert.ok(consent.text.includes(`name="lang" value="${lang}"`));
+  const body = `token=${token}&lang=${lang}`;
+  const post = data => call('POST', arena.proxied + '/consent', { headers: form, body: data });
+  assert.equal((await post(body)).headers.location, new URL(invitation).pathname + '?lang=' + lang);
+  assert.equal((await post(`token=${token}&lang=no&agree=yes`)).status, 400);
+  const start = await post(body + '&agree=yes'), path = start.headers.location;
+  assert.equal(start.headers['set-cookie'].length, 1);
+  const cookie = start.headers['set-cookie'][0].split(';')[0];
+  check(await call('GET', arena.proxied + path));
+  const entered = await call('GET', arena.direct + path);
+  const base = arena.direct + entered.headers.location.slice(0, -6);
+  for (const page of ['/start', '/tasks/read', '/progress', '/withdraw']) {
+    const response = await call('GET', base + page);
+    check(response);
+    if (page === '/tasks/read') assert.ok(response.text.includes(local.articleTitle));
+  }
+  check(await call('GET', url, { headers: { cookie } }));
+  const out = join(arena.dir, 'language-export');
+  arena.cli('export', '--run', 'r_language', '--out', out);
+  const row = JSON.parse(readFileSync(join(out, 'sessions.jsonl'), 'utf8'));
+  assert.deepEqual([row.lang, row.consent_lang, row.consent_version], [lang, lang, '4']);
+  const deleted = await call('POST', base + '/withdraw', { headers: form, body: 'sure=yes' });
+  check(deleted);
+  assert.ok(deleted.text.includes(local.removedTitle));
 });

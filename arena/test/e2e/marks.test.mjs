@@ -38,16 +38,6 @@ test('a first visit finds nothing; the next one finds the mark, and so does one 
   seen(await visit('p_one'), 3, ['sessionStorage', ...(cookies ? [] : ['cookie'])]);
 });
 
-test('an older tab of the site that is still open holds up nothing', async () => {
-  const other = await launch(trusting(arena)), own = await other.newContext();
-  try {
-    for (let i = 0; i < 2; i++) { // the first tab stays open
-      const known = new Set(arena.sessions()), page = await own.newPage(); await own.clearCookies(); await enter(page, link(`p_tab${i}`)); const id = arena.sessions().find(s => !known.has(s)); await arena.surfaceStored(id);
-      assert.deepEqual(arena.rows(id, 'fingerprints').filter(r => r.name === 'context.failed').map(r => `${r.realm} ${r.value}`), []); assert.ok(arena.surface(id)['service-worker start']);
-    }
-  } finally { await other.close(); for (const i of [0, 1]) arena.cli('delete', '--participant', `p_tab${i}`, '--yes'); }
-});
-
 test('withdrawing leaves nothing in the browser, and the next visit is a first one', async () => {
   const [page] = ctx.pages().slice(-1); assert.notDeepEqual(await holds(page), NOTHING);
   await page.goto(`${arena.origin}/withdraw`); await page.check('#sure'); await page.click('#withdraw-go'); await page.waitForSelector('html[data-arena-forgotten]');
@@ -59,4 +49,15 @@ test('what was deleted on the server goes from the browser at the next page it o
   const [page] = ctx.pages().slice(-1); assert.ok((await holds(page)).databases.length);
   arena.cli('delete', '--participant', 'p_two', '--yes'); await page.goto(`${arena.origin}/`); await page.waitForSelector('html[data-arena-forgotten]');
   assert.deepEqual(await holds(page), NOTHING);
+});
+
+test('an older tab of the site that is still open holds up nothing', async () => {
+  await ctx.close();
+  const other = await launch(trusting(arena)), own = await other.newContext();
+  try {
+    for (let i = 0; i < 2; i++) { // the first tab stays open
+      const known = new Set(arena.sessions()), page = await own.newPage(); await own.clearCookies(); await enter(page, link(`p_tab${i}`)); const id = arena.sessions().find(s => !known.has(s)); await arena.surfaceStored(id);
+      assert.deepEqual(arena.rows(id, 'fingerprints').filter(r => r.name === 'context.failed').map(r => `${r.realm} ${r.value}`), []); assert.ok(arena.surface(id)['service-worker start']);
+    }
+  } finally { await other.close(); for (const i of [0, 1]) arena.cli('delete', '--participant', `p_tab${i}`, '--yes'); }
 });

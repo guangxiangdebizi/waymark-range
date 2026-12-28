@@ -7,6 +7,7 @@ import json
 import numpy as np
 import pytest
 
+from range_analyzer.i18n import t
 from range_analyzer.learn import FEATURES, export, load, main, open_sealed, sequences, static_values
 from range_analyzer.raw import decode_columns
 from range_analyzer.schema import ContractError
@@ -175,7 +176,11 @@ def test_what_an_older_site_did_not_ask_is_not_what_a_browser_lacks(tmp_path):
 
 
 def test_the_command(tmp_path, capsys):
-    assert main([str(many(tmp_path)), "--out", str(tmp_path / "out"), "--sealed", ".4"]) == 0 and "sealed:" in capsys.readouterr().out
+    assert main([str(many(tmp_path)), "--out", str(tmp_path / "out"), "--sealed", ".4"]) == 0
+    counts = load(tmp_path / "out").schema["counts"]["sealed"]
+    steps = t("list").join(t("learn.sequence", kind=k, count=counts[k]["sequences"]) for k in FEATURES)
+    assert t("learn.counts", name="sealed", sessions=counts["sessions"], groups=counts["groups"],
+             columns=counts["static_columns"], sequences=steps) in capsys.readouterr().out
     assert main([str(tmp_path / "nothing"), "--out", str(tmp_path / "out2")]) == 2
     assert main([str(tmp_path / "r"), "--out", str(tmp_path / "out"), "--split-by", "participant"]) == 2, "another split would mix the parts"
 

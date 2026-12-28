@@ -1,6 +1,6 @@
-# 对抗闭环设计
+[英文版](02-experiment-design.md)
 
-Proposed experiment design for diagnosing browser differences, choosing independent controls, testing fixes and reserving data for evaluation. Model training and stop criteria are research proposals.
+# 对抗闭环设计
 
 ## 先说结论
 
@@ -65,7 +65,7 @@ Proposed experiment design for diagnosing browser differences, choosing independ
 
 ### 训练数据怎么导出，哪一部分走哪条线
 
-靶场 0.4 起先存原始读数，训练用的表由 `python -m range_analyzer learn` 从导出文件生成（用法见 [README](../README.md)）。一个会话分成两种数据，适合的做法完全不同：
+靶场 0.4 起先存原始读数，训练用的表由 `python -m range_analyzer learn` 从导出文件生成（用法见 [README](../README.zh-CN.md)）。一个会话分成两种数据，适合的做法完全不同：
 
 | 数据 | 文件 | 适合 | 为什么 |
 |---|---|---|---|

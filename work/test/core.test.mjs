@@ -1,3 +1,5 @@
+import zh from '../i18n/zh.json' with { type: 'json' };
+import { lang } from '../src/i18n.mjs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import feed, { shown } from '../sites/feed.mjs';
@@ -16,8 +18,8 @@ test('rows are judged by their key: missing, twice, foreign and wrong ones are t
   assert.equal(compareRows(undefined, truth).recall, 0); assert.equal(compareRows([], []).precision, 1);
 });
 test('counters as pages write them', () => {
-  for (const [text, n] of [['1.2万', 12000], ['3.4亿', 340000000], ['12.3K', 12300], ['1,234', 1234], ['5.6M', 5600000], ['', null], ['many', null]]) assert.equal(count(text), n, text);
-  assert.deepEqual([shown(12345), shown(999), shown(4.2e8)], ['1.2万', '999', '4.2亿']);
+  for (const [text, n] of [[`1.2${zh.chartUnit}`, 12000], [`3.4${zh.bigUnit}`, 340000000], ['12.3K', 12300], ['1,234', 1234], ['5.6M', 5600000], ['', null], ['many', null]]) assert.equal(count(text), n, text);
+  assert.deepEqual([shown(12345), shown(999), shown(4.2e8)], lang === 'zh' ? [`1.2${zh.chartUnit}`, '999', `4.2${zh.bigUnit}`] : ['12.3K', '999', '420M']);
 });
 test('few runs give a wide interval', () => { const s = share(3, 3); assert.ok(s.low < 0.5 && s.high === 1); assert.equal(share(0, 0).share, null); });
 test('faults come at the requests they were set for, and the site never sees them', async () => {

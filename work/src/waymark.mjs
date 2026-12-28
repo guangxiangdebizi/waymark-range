@@ -1,5 +1,6 @@
+import { T, t } from './i18n.mjs';
 import { spawn, spawnSync } from 'node:child_process';
-import { createWriteStream, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createWriteStream, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:net';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -14,7 +15,7 @@ export class Waymark {
   setTime(at) { this.shift = at - Date.now(); mkdirSync(this.folder, { recursive: true }); writeFileSync(join(this.folder, 'clock'), `${this.shift}\n`); }
   get time() { return Date.now() + this.shift; }
   async start() {
-    if (!existsSync(join(this.release, 'dist', 'index.js'))) throw new Error(`No built Waymark in ${this.release}`);
+    if (!existsSync(join(this.release, 'dist', 'index.js'))) throw new Error(t('noBuild', { path: this.release }));
     this.port ??= await freePort(); const data = join(this.folder, 'data'); mkdirSync(data, { recursive: true });
     const config = merge({ settingsFile: join(data, 'settings.json'), server: { host: '127.0.0.1', port: this.port }, network: { checkEgress: false }, browser: { headless: true, openHomeOnStartup: false, userDataDir: join(data, 'profile'), allowPageScripts: true }, audit: { directory: join(data, 'audit') }, downloads: { directory: join(data, 'downloads') }, taskDirectory: join(data, 'tasks') }, this.settings);
     writeFileSync(join(this.folder, 'config.json'), JSON.stringify(config, null, 1));
@@ -27,7 +28,7 @@ export class Waymark {
       const health = await fetch(`${this.url}/health`, { signal: AbortSignal.timeout(3000) }).then(r => r.json()).catch(() => null);
       if (health?.version) { this.version = health.version; return this; }
     }
-    await this.kill(); throw new Error(`Waymark did not start: ${readFileSync(join(this.folder, 'server.log'), 'utf8').slice(-600)}`);
+    await this.kill(); throw new Error(T.startError);
   }
   /** Its whole process tree at once, as a crash or a power cut would. */
   async kill() {

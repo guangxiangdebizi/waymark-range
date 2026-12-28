@@ -1,3 +1,4 @@
+import { T } from './i18n.mjs';
 import { crc32, deflateRawSync, inflateRawSync } from 'node:zlib';
 
 /** The rows of a CSV file as texts: quotes, line breaks inside them, and a byte order mark are read as Excel reads them. */
@@ -34,7 +35,7 @@ export const writeXlsx = rows => zip({
   'xl/worksheets/sheet1.xml': `<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>${rows.map((row, r) => `<row r="${r + 1}">${row.map((cell, c) => typeof cell === 'number' ? `<c r="${column(c)}${r + 1}"><v>${cell}</v></c>` : `<c r="${column(c)}${r + 1}" t="inlineStr"><is><t xml:space="preserve">${xml(cell)}</t></is></c>`).join('')}</row>`).join('')}</sheetData></worksheet>`,
 });
 function unzip(data) {
-  const files = {}; let end = data.length - 22; while (end >= 0 && data.readUInt32LE(end) !== 0x06054b50) end--; if (end < 0) throw new Error('This is no workbook');
+  const files = {}; let end = data.length - 22; while (end >= 0 && data.readUInt32LE(end) !== 0x06054b50) end--; if (end < 0) throw new Error(T.noWorkbook);
   for (let n = data.readUInt16LE(end + 10), at = data.readUInt32LE(end + 16); n > 0; n--) {
     const method = data.readUInt16LE(at + 10), size = data.readUInt32LE(at + 20), length = data.readUInt16LE(at + 28), start = data.readUInt32LE(at + 42), name = data.toString('utf8', at + 46, at + 46 + length), from = start + 30 + data.readUInt16LE(start + 26) + data.readUInt16LE(start + 28), body = data.subarray(from, from + size);
     files[name] = (method === 8 ? inflateRawSync(body) : body).toString('utf8'); at += 46 + length + data.readUInt16LE(at + 30) + data.readUInt16LE(at + 32);

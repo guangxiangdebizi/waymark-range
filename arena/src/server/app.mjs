@@ -25,7 +25,11 @@ import { expired } from './invites.mjs';
 import { grade, make, plan, search } from '../tasks/index.mjs';
 import { CONSENT_VERSION, VERSION, agreedToRaw } from './config.mjs';
 import { everything, rawSummary, summarize } from './summary.mjs';
-import * as pages from './pages.mjs';
+import { pagesFor } from './pages.mjs';
+import { texts, validLang, visitLang } from '../../i18n/index.mjs';
+
+const pages = { en: pagesFor('en'), zh: pagesFor('zh') };
+const invitePath = form => `/i/${form.token}${form.lang ? `?lang=${form.lang}` : ''}`;
 
 const unpack = promisify(gunzip), UNPACKED_MAX = 8 * 1024 * 1024;
 const PUBLIC = resolve(import.meta.dirname, '../../public');
@@ -158,7 +162,7 @@ export class ArenaApp {
   /** Sends a visitor to the direct entry if it can be reached from there, and lets them stay here if not. */
   routePage(req, key, path) {
     const to = this.entries.direct;
-    this.html(req, 200, pages.route({ ping: `${to.origin}/ping`, to: `${to.origin}/k/${key}${path}`, here: `/k/${key}/entry` }), {}, { reach: to.origin });
+    this.html(req, 200, pages[req.lang].route({ ping: `${to.origin}/ping`, to: `${to.origin}/k/${key}${path}`, here: `/k/${key}/entry` }), {}, { reach: to.origin });
   }
 
   cookie(req) { for (const part of String(req.headers.cookie ?? '').split(';')) { const [k, v] = part.trim().split('='); if (k === COOKIE) return v; } return null; }
@@ -175,7 +179,14 @@ export class ArenaApp {
     const site = req.headers['sec-fetch-site'], origin = req.headers.origin;
     if ((site && site !== 'same-origin') || (origin && origin !== 'null' && origin !== req.entry.origin)) throw Object.assign(new Error('cross-site request refused'), { status: 403 });
   }
-  async readForm(req) { return Object.fromEntries(new URLSearchParams((await req.readBody()).toString('utf8'))); }
+  async readForm(req) {
+    const form = Object.fromEntries(new URLSearchParams((await req.readBody()).toString('utf8')));
+    if (form.lang !== undefined) {
+      if (!validLang(form.lang)) return null;
+      req.lang = form.lang;
+    }
+    return form;
+  }
   /** Large bodies come packed; what comes out of a small one is limited as well. */
   async readJson(req) {
     const body = await req.readBody();
@@ -234,7 +245,7 @@ export class ArenaApp {
       // On another site this frame has no cookie. The page that made it names the session with a key that works once.
       const key = req.query.get('k'), known = key && this.frameKeys.get(key);
       if (known && this.store.live.get(known.entry.row.session_id) === known.entry && known.entry.row.entry === req.entry.name) { this.frameKeys.delete(key); await this.observe(known.entry, req, { context: 'iframe', realm: 'cross-origin' }); }
-      return req.respond(200, { 'content-type': 'text/html; charset=utf-8', 'x-robots-tag': 'noindex', 'cache-control': 'no-store', 'content-security-policy': `default-src 'none'; script-src 'self'; frame-ancestors ${req.entry.origin}` }, pages.framePage(req.entry.origin));
+      return req.respond(200, { 'content-type': 'text/html; charset=utf-8', 'x-robots-tag': 'noindex', 'cache-control': 'no-store', 'content-security-policy': `default-src 'none'; script-src 'self'; frame-ancestors ${req.entry.origin}` }, pages[visitLang(known?.entry.row)].framePage(req.entry.origin));
     }
     if (FRAME_FILES.has(req.path)) return this.asset(req, req.path.slice(2));
     req.respond(404, {}, 'not found');
@@ -249,18 +260,24 @@ export class ArenaApp {
     if (method === 'POST') this.assertSameSite(req);
     if (path === '/robots.txt') return req.respond(200, this.headers(req, { 'content-type': 'text/plain' }), 'User-agent: *\nDisallow: /\n');
     if (path === '/favicon.ico') return req.respond(204, this.headers(req), '');
-    if (method === 'GET' && path.startsWith('/i/')) return this.invitePage(req, path.slice(3));
-    if (method === 'POST' && path === '/consent') return this.consent(req);
 
     // Asked by routePage from the other entry, before the visitor is sent over here. Nothing is recorded.
     if (path === '/ping') return req.respond(204, this.headers(req, this.entries.proxied ? { 'access-control-allow-origin': this.entries.proxied.origin } : {}), '');
 
     const given = key ?? this.cookie(req), entry = await this.store.sessionByCookie(given), here = req.entry.name;
     req.key = entry ? given : null;
+    req.lang = visitLang(entry?.row);
+    if (method === 'GET' && path.startsWith('/i/')) {
+      const lang = req.query.get('lang') ?? req.lang;
+      if (!validLang(lang)) return this.html(req, 400, pages[req.lang].problem('language'));
+      req.lang = lang;
+      return this.invitePage(req, path.slice(3), entry);
+    }
+    if (method === 'POST' && path === '/consent') return this.consent(req);
     if (key && method === 'GET' && path === '/enter') {
       // The first page after consent: from here on by cookie where there is one, else by address.
       if (this.cookie(req) === key) req.base = '';
-      if (!entry) return this.html(req, 403, pages.problem('链接无效', '这次会话不存在，或者数据已经删除。'));
+      if (!entry) return this.html(req, 403, pages[req.lang].problem('gone'));
       if (!entry.row.entry && this.wanted(entry.row, here) !== here) return this.changeEntry(req, given, '/enter');
       await this.settle(entry, here, { cookies: !req.base });
       return this.redirect(req, '/start');
@@ -281,8 +298,8 @@ export class ArenaApp {
     if (method !== 'POST' && (path.startsWith('/s/') || path === '/sw.js')) return this.asset(req, path === '/sw.js' ? path : path.slice(2));
     if (!entry) {
       if (path.startsWith('/c/')) return this.json(req, 401, { error: 'no session' });
-      if (path === '/') { const forget = await this.orphaned(req); return this.html(req, 200, pages.landing(forget), forget ? { 'clear-site-data': '"cookies", "storage"' } : {}); }
-      return this.html(req, 403, pages.problem('需要邀请链接', '请用发给你的邀请链接重新打开。这次访问没有被记录。'));
+      if (path === '/') { const forget = await this.orphaned(req); return this.html(req, 200, pages[req.lang].landing(forget), forget ? { 'clear-site-data': '"cookies", "storage"' } : {}); }
+      return this.html(req, 403, pages[req.lang].problem('required'));
     }
     if (method === 'POST') return this.post(req, entry);
     return this.get(req, entry);
@@ -299,7 +316,7 @@ export class ArenaApp {
   changeEntry(req, key, path) {
     if (req.entry.name === 'proxied' && this.entries.direct) return this.routePage(req, key, path);
     const to = this.entries.proxied;
-    return to ? req.respond(303, this.headers(req, { location: `${to.origin}/k/${key}${path}` }), '') : this.html(req, 404, pages.problem('这个入口没有开', '请用发给你的邀请链接重新打开。'));
+    return to ? req.respond(303, this.headers(req, { location: `${to.origin}/k/${key}${path}` }), '') : this.html(req, 404, pages[req.lang].problem('unavailable'));
   }
 
   /** Small answers to every kind of request a page can make; what counts is how the request looked. */
@@ -309,16 +326,22 @@ export class ArenaApp {
     req.respond(['beacon', 'font', 'video', 'prefetch'].includes(kind) ? 204 : 403, this.headers(req), '');
   }
 
-  async invitePage(req, token) {
+  async invitePage(req, token, entry) {
     const invite = await this.store.inviteByToken(token);
     // The referrer must not carry the token to the next page.
     const extra = { 'referrer-policy': 'strict-origin' };
-    if (!invite) return this.html(req, 404, pages.problem('链接无效', '这个邀请链接不存在，或者数据已经撤回。这次访问没有被记录。'), extra);
+    if (!invite) return this.html(req, 404, pages[req.lang].problem('bad'), extra);
     const all = (await this.store.listSessions()).filter(s => s.invite_id === invite.invite_id || (invite.participant_id && s.participant_id === invite.participant_id));
     const used = all.filter(s => s.invite_id === invite.invite_id && this.counts(s)).length;
-    const reason = expired(invite) ? '这个邀请链接已经过期。' : used >= invite.max_sessions ? (invite.shared ? '这个链接的名额已经用完了。' : '这个邀请链接已经用过了。如果中途断开，请在原来的浏览器里打开网站首页继续。') : null;
-    const mine = invite.shared ? await this.sameBrowser(req, invite) : null, forget = !(await this.store.sessionByCookie(this.cookie(req))) && await this.orphaned(req);
-    this.html(req, 200, pages.consent({ token, invite, count: this.tasksOf(invite, guessDevice(req)).length * invite.reps, participant: mine?.participant_id ?? invite.participant_id, resume: Boolean(mine) && !finished(mine), canStart: !reason, reason, hasData: !invite.shared && all.length > 0, retentionDays: this.config.retentionDays, forget }), { ...extra, ...(forget && !mine ? { 'clear-site-data': '"cookies", "storage"' } : {}) });
+    const reason = expired(invite) ? texts[req.lang].expired : used >= invite.max_sessions ? (invite.shared ? texts[req.lang].capacity : texts[req.lang].used) : null;
+    const mine = invite.shared && entry?.row.invite_id === invite.invite_id ? entry.row : null;
+    const forget = !entry && await this.orphaned(req);
+    // A returning participant may reopen their invitation in the other language.
+    // Keep the original consent language and flag the switch for comparisons.
+    if (entry?.row.invite_id === invite.invite_id && !finished(entry.row) && visitLang(entry.row) !== req.lang) {
+      await this.store.updateSession(entry, { lang: req.lang, consent_lang: entry.row.consent_lang ?? 'zh', lang_changed: true });
+    }
+    this.html(req, 200, pages[req.lang].consent({ token, invite, count: this.tasksOf(invite, guessDevice(req)).length * invite.reps, participant: mine?.participant_id ?? invite.participant_id, resume: Boolean(mine) && !finished(mine), canStart: !reason, reason, hasData: !invite.shared && all.length > 0, retentionDays: this.config.retentionDays, forget }), { ...extra, ...(forget && !mine ? { 'clear-site-data': '"cookies", "storage"' } : {}) });
   }
 
   /** On a shared link: the session this browser already has from it. */
@@ -326,9 +349,11 @@ export class ArenaApp {
   tasksOf(invite, device) { return invite.tasks_auto && device !== 'desktop' && !invite.tasks.includes('gesture') ? [...invite.tasks, 'gesture'] : invite.tasks; }
 
   async consent(req) {
-    const form = await this.readForm(req), invite = await this.store.inviteByToken(form.token ?? '');
-    if (!invite || expired(invite)) return this.html(req, 403, pages.problem('链接无效', '这个邀请链接不存在或已过期。这次访问没有被记录。'));
-    if (form.agree !== 'yes') return this.redirect(req, `/i/${form.token}`);
+    const form = await this.readForm(req);
+    if (!form) return this.html(req, 400, pages[req.lang].problem('language'));
+    const invite = await this.store.inviteByToken(form.token ?? '');
+    if (!invite || expired(invite)) return this.html(req, 403, pages[req.lang].problem('expired'));
+    if (form.agree !== 'yes') return this.redirect(req, invitePath(form));
     this.starting ??= new Map(); // one at a time per invite, so that two clicks cannot pass the limit together
     const before = this.starting.get(invite.invite_id) ?? Promise.resolve();
     const work = before.then(() => this.createSession(req, form, invite));
@@ -341,15 +366,15 @@ export class ArenaApp {
 
   async createSession(req, form, invite) {
     const mine = (await this.store.listSessions()).filter(s => s.invite_id === invite.invite_id), used = mine.filter(s => this.counts(s)).length;
-    if (used >= invite.max_sessions) return this.redirect(req, `/i/${form.token}`);
+    if (used >= invite.max_sessions) return this.redirect(req, invitePath(form));
     for (const s of mine) if (!this.counts(s)) await this.store.removeSession(s.session_id);
     const room = await this.store.room();
-    if (!room.ok) { this.log('no new sessions:', room.reason); return this.html(req, 503, pages.problem('暂时不能开始', '服务器的存储空间不够，请稍后再打开这个链接，或者告诉发链接给你的人。这次访问没有被记录。')); }
+    if (!room.ok) { this.log('no new sessions:', room.reason); return this.html(req, 503, pages[req.lang].problem('full')); }
     const now = Date.now(), epoch = Number(form.client_epoch), guessed = guessDevice(req), device = invite.device_class ?? guessed;
     // One link for many people: each browser is a participant of its own, and stays the same one when it comes again.
     const participant_id = invite.participant_id ?? (await this.sameBrowser(req, invite))?.participant_id ?? `p_${randomBytes(4).toString('hex')}`;
     const { cookie } = await this.store.createSession({
-      run_id: invite.run_id, participant_id, started_at: new Date(now).toISOString(), consent_version: CONSENT_VERSION, ...(form.generate === 'yes' ? { consent_generate: true } : {}), actor: invite.actor,
+      run_id: invite.run_id, participant_id, started_at: new Date(now).toISOString(), lang: req.lang, consent_lang: req.lang, consent_version: CONSENT_VERSION, ...(form.generate === 'yes' ? { consent_generate: true } : {}), actor: invite.actor,
       device_class: device, network_note: invite.network_note, device_class_source: invite.device_class ? 'invite' : 'user-agent', invite_id: invite.invite_id, run_seed: invite.seed, tasks: this.tasksOf(invite, device), reps: invite.reps, ...(invite.shared ? { shared_link: true } : {}), ...(invite.entry ? { entry_wanted: invite.entry } : {}),
       // Zero of t_ms, on the visitor's own clock; the server's clock when the page had no script.
       client_epoch_ms: Number.isFinite(epoch) && epoch > 1e12 && epoch < 1e13 ? epoch : now, arena_version: VERSION, fingerprint_done: false, entered: false
@@ -358,14 +383,16 @@ export class ArenaApp {
   }
 
   async withdraw(req, entry) {
-    const form = await this.readForm(req), invite = form.token ? await this.store.inviteByToken(form.token) : null;
+    const form = await this.readForm(req);
+    if (!form) return this.html(req, 400, pages[req.lang].problem('language'));
+    const invite = form.token ? await this.store.inviteByToken(form.token) : null;
     // The link names the person, unless it is a shared one: then only the browser or the personal address does.
     const participant = form.token && !invite?.shared ? invite?.participant_id : entry?.row.participant_id;
-    if (!participant) return this.html(req, 403, pages.problem('没有可以删除的数据', '没有找到对应的会话或邀请链接，数据可能已经删除。'));
-    if (form.sure !== 'yes') return this.redirect(req, entry ? '/withdraw' : `/i/${form.token}`);
+    if (!participant) return this.html(req, 403, pages[req.lang].problem('nothing'));
+    if (form.sure !== 'yes') return this.redirect(req, form.token ? invitePath(form) : '/withdraw');
     const done = await this.store.deleteParticipant(participant, 'withdrawn');
     this.log(`withdrawal: deleted ${done.sessions} sessions`);
-    this.html(req, 200, pages.withdrawn(done.sessions, Boolean(entry?.row.shared_link)), { 'set-cookie': `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`, 'clear-site-data': '"cookies", "storage"' });
+    this.html(req, 200, pages[req.lang].withdrawn(done.sessions, Boolean(entry?.row.shared_link)), { 'set-cookie': `${COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`, 'clear-site-data': '"cookies", "storage"' });
   }
 
   collectData(req, entry, page, task_id = null) {
@@ -379,23 +406,23 @@ export class ArenaApp {
   async get(req, entry) {
     const { path } = req, { row } = entry;
     if (path === '/') return this.redirect(req, '/start');
-    if (path === '/start') return this.html(req, 200, pages.lobby({ collect: this.collectData(req, entry, '/start'), tasks: plan(row.run_seed, row.tasks, row.reps), done: await this.doneTasks(entry), standing: finished(row) ? standing(await this.store.listSessions(), row) : null, personal: row.shared_link ? `${req.entry.origin}/k/${req.key}/withdraw` : null }), {}, { wasm: agreedToRaw(row) }); // public/fp/timing.js times a small module
-    if (path === '/progress') return this.html(req, 200, pages.progressPage({ kinds: progress(await this.store.listSessions()) }));
+    if (path === '/start') return this.html(req, 200, pages[req.lang].lobby({ collect: this.collectData(req, entry, '/start'), tasks: plan(row.run_seed, row.tasks, row.reps, req.lang), done: await this.doneTasks(entry), standing: finished(row) ? standing(await this.store.listSessions(), row) : null, personal: row.shared_link ? `${req.entry.origin}/k/${req.key}/withdraw` : null }), {}, { wasm: agreedToRaw(row) }); // public/fp/timing.js times a small module
+    if (path === '/progress') return this.html(req, 200, pages[req.lang].progressPage({ kinds: progress(await this.store.listSessions()) }));
     if (path.startsWith('/tasks/')) {
       const instance = this.instance(entry, path.slice(7), Number(req.query.get('rep') ?? 1));
-      return instance ? this.html(req, 200, pages.task({ collect: this.collectData(req, entry, path, instance.task_id), instance })) : this.html(req, 404, pages.problem('没有这个任务', '请回到任务列表，从那里进入。'));
+      return instance ? this.html(req, 200, pages[req.lang].task({ collect: this.collectData(req, entry, path, instance.task_id), instance })) : this.html(req, 404, pages[req.lang].problem('task'));
     }
-    if (path === '/mine') return this.html(req, 200, pages.mine({ summary: await summarize(this.store, row.session_id), raw: await rawSummary(this.store, row.session_id) }));
+    if (path === '/mine') return this.html(req, 200, pages[req.lang].mine({ summary: await summarize(this.store, row.session_id), raw: await rawSummary(this.store, row.session_id) }));
     if (path === '/mine/data') return req.respond(200, this.headers(req, { 'content-type': 'application/json; charset=utf-8', 'content-disposition': 'attachment; filename="my-data.json"' }), await everything(this.store, row));
-    if (path === '/withdraw') return this.html(req, 200, pages.withdrawPage({ participant: row.participant_id, shared: row.shared_link }));
-    if (path === '/frame') return this.html(req, 200, pages.framePage(req.entry.origin));
+    if (path === '/withdraw') return this.html(req, 200, pages[req.lang].withdrawPage({ participant: row.participant_id, shared: row.shared_link }));
+    if (path === '/frame') return this.html(req, 200, pages[req.lang].framePage(req.entry.origin));
     // The mark of public/fp/marks.js for the browser's ordinary cache; the only answer of this site that may be kept.
     if (path === '/c/mark') { const mark = this.mark(req); return mark && agreedToRaw(row) ? req.respond(200, this.headers(req, { 'content-type': 'application/json', 'cache-control': `private, max-age=${this.keepDays() * 86400}, immutable` }), mark.text) : this.json(req, 410, { error: 'nothing to keep' }); }
     if (path === '/c/echo') return this.json(req, 200, { ok: true });
-    this.html(req, 404, pages.problem('没有这个页面', '请回到任务列表。'));
+    this.html(req, 404, pages[req.lang].problem('page'));
   }
 
-  instance(entry, kind, rep) { const { row } = entry; return row.tasks.includes(kind) && Number.isInteger(rep) && rep >= 1 && rep <= row.reps ? make(kind, row.run_seed, rep) : null; }
+  instance(entry, kind, rep) { const { row } = entry; return row.tasks.includes(kind) && Number.isInteger(rep) && rep >= 1 && rep <= row.reps ? make(kind, row.run_seed, rep, visitLang(row)) : null; }
 
   async post(req, entry) {
     const body = await this.readJson(req), max = this.config.sessionMaxBytes;

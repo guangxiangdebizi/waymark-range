@@ -1,3 +1,4 @@
+import zh from '../i18n/zh.json' with { type: 'json' };
 /** Rows somebody collected against the rows that exist. `key` names a stable field; every other field given in `same` is compared. */
 export function compareRows(got, truth, { key = 'id', same = [] } = {}) {
   const rows = Array.isArray(got) ? got : [], want = new Map(truth.map(row => [String(row[key]), row])), seen = new Map(), wrong = [];
@@ -16,10 +17,13 @@ export function compareRows(got, truth, { key = 'id', same = [] } = {}) {
 const read = text => String(text ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
 export const equal = (a, b) => typeof b === 'number' ? a !== '' && a !== null && Number(a) === b : read(a) === read(b);
 
-/** "1.2万", "3.4亿", "12.3K", "1,234", "5.6M" as a number; null when it is none. */
+// Accept historical counter formats regardless of the current display language.
+const magnitudes = { [zh.chartUnit]: 1e4, [zh.traditionalUnit]: 1e4, [zh.bigUnit]: 1e8, [zh.traditionalBig]: 1e8, K: 1e3, M: 1e6, B: 1e9 };
 export function count(text) {
-  const m = /^\s*([\d,.]+)\s*(万|萬|亿|億|[KMB])?\s*$/i.exec(String(text ?? '')); if (!m) return null;
-  return Math.round(Number(m[1].replace(/,/g, '')) * ({ 万: 1e4, 萬: 1e4, 亿: 1e8, 億: 1e8, K: 1e3, M: 1e6, B: 1e9 }[m[2]?.toUpperCase?.() ?? m[2]] ?? 1));
+  const m = /^\s*([\d,.]+)\s*(\p{L})?\s*$/u.exec(String(text ?? ''));
+  if (!m) return null;
+  const factor = m[2] ? magnitudes[m[2].toUpperCase()] : 1;
+  return factor ? Math.round(Number(m[1].replace(/,/g, '')) * factor) : null;
 }
 
 /** Share of successes with its 95 % interval (Wilson), which stays honest for few runs. */

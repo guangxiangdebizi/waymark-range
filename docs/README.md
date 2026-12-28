@@ -16,7 +16,7 @@ Choose a guide for observing a browser on your own site, reading the evidence or
 
 Start with the [one-computer walkthrough](../README.md#start-on-one-computer). It sets up a local site, sends scripted Chrome through one slider task and checks the export. This first run needs no Waymark build. Look for `out/r_smoke/report.md`.
 
-- **See the pages** in the [illustrated tour](tour.md). The participant interface is in Chinese. A fresh visitor needs a private invitation to reach the tasks.
+- **See the pages** in the [illustrated tour](tour.md). A fresh visitor needs a private invitation to reach the tasks.
 - **Try a job** with the [work range](../work/README.md#run). The `metadata/feed-pages` example checks whether a driver collects each item once. It starts its own site.
 
 ## Compare a browser
@@ -47,7 +47,7 @@ Keep participant data on the host. Send invitations privately. Use only the inve
 
 ## Add a work scenario
 
-Read the [site and judge contract](../work/DESIGN.md#contract). Pair a [seeded site](../work/sites/feed.mjs) with a [scenario and judge](../work/scenarios/metadata/feed.mjs). Give the judge a [plausible wrong answer](../work/test/judges/metadata.mjs) to reject. Use the [scenario proposal](../.github/ISSUE_TEMPLATE/new-work-scenario.md) to describe forbidden side effects. Run `node work/run.mjs --list` to see implemented jobs and drivers.
+Read the [site and judge contract](../work/DESIGN.md#interfaces). Pair a [seeded site](../work/sites/feed.mjs) with a [scenario and judge](../work/scenarios/metadata/feed.mjs). Give the judge a [plausible wrong answer](../work/test/judges/metadata.mjs) to reject. Use the [scenario proposal](../.github/ISSUE_TEMPLATE/new-work-scenario.md) to describe forbidden side effects. Run `node work/run.mjs --list` to see implemented jobs and drivers.
 
 ## Understand the data
 
@@ -56,12 +56,12 @@ Read the [site and judge contract](../work/DESIGN.md#contract). Pair a [seeded s
 <details>
 <summary>Research, experiments and published methods</summary>
 
-These notes have English summaries and Chinese detail. Some experiments are proposals.
+Some of these experiments are proposals.
 
-- [Research review](../analyzer/docs/01-调研.md) covers signals and datasets.
-- [Experiment design](../analyzer/docs/02-对抗闭环设计.md) separates browser fixes and model experiments.
-- [Study protocol](../analyzer/docs/03-实验协议.md) covers controls, independent groups and metrics.
-- [Coverage of published methods](../analyzer/docs/04-对照已发表的方法.md) explains the [optional comparison](../analyzer/README.md#published-methods).
+- [Research review](../analyzer/docs/01-research.md) covers signals and datasets.
+- [Experiment design](../analyzer/docs/02-experiment-design.md) separates browser fixes and model experiments.
+- [Study protocol](../analyzer/docs/03-study-protocol.md) covers controls, independent groups and metrics.
+- [Coverage of published methods](../analyzer/docs/04-published-methods.md) explains the [optional comparison](../analyzer/README.md#published-methods).
 
 </details>
 
@@ -69,8 +69,7 @@ These notes have English summaries and Chinese detail. Some experiments are prop
 <summary>Releases, contributions and terms</summary>
 
 - [Changelog](../CHANGELOG.md) · [Contributing and checks](../CONTRIBUTING.md) · [Bug report template](../.github/ISSUE_TEMPLATE/bug.md)
-- [MIT license](../LICENSE) · [Third-party notices](../NOTICE.md) · [中文说明](../NOTICE.zh-CN.md) · [Arena notice](../arena/NOTICE.md)
-- [Project guide in Chinese](../README.zh-CN.md)
+- [MIT license](../LICENSE) · [Third-party notices](../NOTICE.md) · [Arena notice](../arena/NOTICE.md)
 
 </details>
 

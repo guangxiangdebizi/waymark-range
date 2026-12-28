@@ -15,6 +15,7 @@ from threadpoolctl import threadpool_limits
 from . import behavior, fingerprint, importance, metrics, rules
 from .detectors import (DETECTORS, MAIN_DETECTOR, evaluate, leave_one_out, out_of_fold,
                         score_outside)
+from .i18n import t
 from .schema import Dataset, Session
 from .signals import SignalMap, SignalView
 from .splits import assign_groups, group_counts, require_splittable
@@ -289,13 +290,12 @@ def _run(dataset: Dataset, signal_map: SignalMap, refs: dict | None,
     counts = group_counts(y, groups)
     blockers = []
     if dataset.synthetic:
-        blockers.append("输入含合成会话")
+        blockers.append(t("block.synthetic"))
     if min(counts["human"], counts["agent"]) < MIN_GROUPS:
-        blockers.append(f"独立组不足（真人 {counts['human']}，agent {counts['agent']}，"
-                        f"每类至少 {MIN_GROUPS}）")
+        blockers.append(t("block.groups", human=counts['human'], agent=counts['agent'], minimum=MIN_GROUPS))
     confound = confound_probe(sessions, y, groups, settings)
     if confound["auc"] is not None and confound["auc"] >= 0.65:
-        blockers.append(f"只看实验元数据就能猜出标签（AUC {confound['auc']:.2f}）")
+        blockers.append(t("block.metadata", auc=confound['auc']))
     control = shuffled_label_control(X, y, groups, settings)
 
     result = {
@@ -358,4 +358,8 @@ def jsonable(value: Any) -> Any:
 
 
 def dumps(result: dict) -> str:
+    if "visit_languages" in result.get("data", {}):
+        # Visit languages annotate Markdown only. Keep the on-disk JSON schema unchanged.
+        data = {k: v for k, v in result["data"].items() if k not in ("visit_languages", "visit_lang_changed")}
+        result = {**result, "data": data}
     return json.dumps(result, ensure_ascii=False, indent=2, allow_nan=False)

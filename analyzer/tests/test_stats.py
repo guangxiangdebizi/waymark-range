@@ -97,9 +97,9 @@ def test_rules_add_up_and_keep_unknown_apart():
 
 def test_every_rule_points_at_a_real_feature():
     from range_analyzer import behavior, fingerprint
-    from range_analyzer.report import FEATURE_TEXT
+    from range_analyzer.report import feature_text
     from range_analyzer.signals import SignalMap
     session = make_session()
     features = {**fingerprint.extract(session, SignalMap()), **behavior.extract(session)}
     assert {r.feature for r in rules.RULES} <= set(features)
-    assert set(features) == set(FEATURE_TEXT)
+    assert set(features) == set(feature_text())

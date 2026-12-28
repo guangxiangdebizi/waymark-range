@@ -1,3 +1,4 @@
+import { texts, defaultLang, format } from '../../i18n/index.mjs';
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { writeFileSync } from 'node:fs';
@@ -7,6 +8,7 @@ import { covers, EVENTS, FINGERPRINTS } from '../../catalog/catalog.mjs';
 import { validate } from '../../src/server/validate.mjs';
 import { Finger, Mouse, READS_SYN, enter, launch, runAll, sleep, startArena } from './helpers.mjs';
 
+const d = texts[defaultLang];
 let arena, browser;
 before(async () => {
   const asn = join(tmpdir(), `arena-asn-${process.pid}.tsv`);
@@ -20,7 +22,7 @@ const count = rows => rows.reduce((n, r) => ({ ...n, [r.type]: (n[r.type] ?? 0) 
 
 function checkCommon(fp, ev, ext) {
   // Both directions of the catalogue.
-  const seen = names(fp), unknown = [...seen].filter(n => !covers(n)), missing = FINGERPRINTS.filter(x => !['某个环境失败', '站点放在 nginx 后面', '直连入口、受信任的证书、UDP 可达', ...(READS_SYN ? [] : ['直连入口、Linux、有 python3'])].includes(x.when)).flatMap(x => x.n).filter(n => !n.endsWith('*') && !seen.has(n));
+  const seen = names(fp), unknown = [...seen].filter(n => !covers(n)), missing = FINGERPRINTS.filter(x => !['context.failed', 'tls.edge.negotiated', 'quic.ja4', ...(READS_SYN ? [] : ['tcp.signature', 'tcp.syn_raw', 'tcp.handshake_rtt_ms'])].includes(x.n[0])).flatMap(x => x.n).filter(n => !n.endsWith('*') && !seen.has(n));
   assert.deepEqual(unknown, [], 'recorded but not in the catalogue');
   assert.deepEqual(missing, [], 'in the catalogue but not recorded');
   const types = new Set(EVENTS.flatMap(e => e.t));
@@ -63,7 +65,8 @@ test('desktop: a mouse does every task and every kind of data reaches the disk',
   await hand.type('#query', 'QQ-77'); await page.keyboard.press('Control+a'); await page.keyboard.press('Control+c'); await page.keyboard.press('Control+v');
   await hand.over('h1'); await page.mouse.dblclick(hand.at.x, hand.at.y); await page.mouse.click(hand.at.x, hand.at.y, { button: 'right' });
   await page.setViewportSize({ width: 1100, height: 700 }); await sleep(1500);
-  await page.goto(`${arena.origin}/mine`); assert.match(await page.locator('h1').textContent(), /\d{3} 项信息/);
+  await page.goto(`${arena.origin}/mine`); const heading = await page.locator('h1').textContent(), distinct = Number(/\d{3}/.exec(heading)?.[0]);
+  assert.ok(distinct >= 100); assert.equal(heading, format(d.distinct, { n: distinct }));
   assert.deepEqual(errors, []);
 
   const [id] = arena.sessions(), fp = arena.rows(id, 'fingerprints'), ev = arena.rows(id, 'events'), ext = arena.rows(id, 'events_ext'), n = count(ev);

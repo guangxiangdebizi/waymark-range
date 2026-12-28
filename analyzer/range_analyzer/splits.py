@@ -11,6 +11,7 @@ from collections import Counter
 import numpy as np
 from sklearn.model_selection import StratifiedGroupKFold
 
+from .i18n import t
 from .schema import ContractError, Session
 
 GROUP_MODES = ("strict", "participant")
@@ -18,7 +19,7 @@ GROUP_MODES = ("strict", "participant")
 
 def assign_groups(sessions: list[Session], mode: str = "strict") -> np.ndarray:
     if mode not in GROUP_MODES:
-        raise ValueError(f"unknown group mode {mode}")
+        raise ValueError(t("split.mode", mode=mode))
     parent: dict[str, str] = {}
 
     def find(node: str) -> str:
@@ -52,12 +53,8 @@ def require_splittable(sessions: list[Session], y: np.ndarray, groups: np.ndarra
     if min(counts["human"], counts["agent"]) >= n_splits:
         return
     size = Counter(groups).most_common(1)[0]
-    raise ContractError(
-        f"cannot build {n_splits} leak-free folds: {counts['human']} independent human "
-        f"group(s) and {counts['agent']} independent agent group(s); the largest group "
-        f"holds {size[1]} of {len(sessions)} sessions. Check whether one run_id or "
-        "participant_id was reused for a whole batch. If run_id is only a batch label, "
-        "use --group-mode participant.")
+    raise ContractError(t("split.small", folds=n_splits, human=counts["human"], agent=counts["agent"],
+                          largest=size[1], total=len(sessions)))
 
 
 def folds(y: np.ndarray, groups: np.ndarray, n_splits: int, seed: int):
@@ -66,9 +63,9 @@ def folds(y: np.ndarray, groups: np.ndarray, n_splits: int, seed: int):
     for train, test in splitter.split(np.zeros(len(y)), y, groups):
         overlap = set(groups[train]) & set(groups[test])
         if overlap:
-            raise AssertionError(f"group leakage: {sorted(overlap)[:3]}")
+            raise AssertionError(t("split.overlap", groups=sorted(overlap)[:3]))
         if len(set(y[train])) == 2 and len(set(y[test])) == 2:
             result.append((train, test))
     if not result:
-        raise ContractError("no fold contains both humans and agents; collect more groups")
+        raise ContractError(t("split.empty"))
     return result

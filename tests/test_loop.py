@@ -8,6 +8,8 @@ sys.path.insert(0, str(ROOT))
 sys.dont_write_bytecode = True
 import loop  # noqa: E402
 
+# Verify that a CJK run ID fails the ASCII-only identifier check.
+CJK_RUN_ID = "r_\u4e2d\u6587"
 CHROME = {"name": "chrome", "tool": "plain-chrome-cdp"}
 WAYMARK = {"name": "waymark", "tool": "waymark", "config": {"persona": True}, "settings": {"device": {"cores": 8}}}
 
@@ -43,21 +45,21 @@ class Arms(unittest.TestCase):
 
     def test_what_cannot_be_compared_or_done_is_refused(self):
         change = lambda c, **more: [CHROME, WAYMARK, {"name": "x", "from": "waymark", "change": c, **more}]
-        self.assertTrue(stops(change({"profile.persona": "off", "profile.device.gpu": "host"}), "exactly one"))
-        self.assertTrue(stops(change({"profile.persona": "off"}, entry="proxied"), "besides its one change"))
-        self.assertTrue(stops(change({"device": "phone"}), "Waymark has no touch"))
-        self.assertTrue(stops(change({"typing": "fast"}), "cannot change"))
-        self.assertTrue(stops([CHROME, {"name": "x", "from": "chrome", "change": {"profile.persona": "off"}}], "settings of Waymark"))
-        self.assertTrue(stops([WAYMARK], "ordinary Chrome"))
-        self.assertTrue(stops([CHROME, CHROME], "name of its own"))
-        self.assertTrue(stops([CHROME, {**WAYMARK, "control": "nobody"}], "no arm"))
+        self.assertTrue(stops(change({"profile.persona": "off", "profile.device.gpu": "host"}), loop.t("arm.change", name="x")))
+        self.assertTrue(stops(change({"profile.persona": "off"}, entry="proxied"), loop.t("arm.extra", name="x", more="entry")))
+        self.assertTrue(stops(change({"device": "phone"}), loop.t("arm.phone", name="x")))
+        self.assertTrue(stops(change({"typing": "fast"}), loop.t("arm.invalid", name="x", setting="typing")))
+        self.assertTrue(stops([CHROME, {"name": "x", "from": "chrome", "change": {"profile.persona": "off"}}], loop.t("arm.settings", name="x")))
+        self.assertTrue(stops([WAYMARK], loop.t("arm.required")))
+        self.assertTrue(stops([CHROME, CHROME], loop.t("arm.name", name="chrome")))
+        self.assertTrue(stops([CHROME, {**WAYMARK, "control": "nobody"}], loop.t("arm.control", name="waymark", control="nobody")))
 
     def test_waymark_is_started_as_a_server_as_the_app_or_as_the_app_without_its_window(self):
         arms = {a["name"]: a for a in loop.resolve(json.loads((ROOT / "arms/window.json").read_text("utf-8")))}
         self.assertEqual([arms[n]["start"] for n in ("chrome", "waymark", "waymark-away", "window", "window-away")], ["server", "server", "away", "app", "away"])
         self.assertEqual((arms["window-away"]["settings"], arms["window-away"]["config"]), ({"engine": "electron"}, {"start": "away"}))
-        self.assertTrue(stops([CHROME, {**WAYMARK, "start": "hidden"}], "a way of starting Waymark"))
-        self.assertTrue(stops([{**CHROME, "start": "away"}], "a way of starting Waymark"))
+        self.assertTrue(stops([CHROME, {**WAYMARK, "start": "hidden"}], loop.t("arm.start", name="waymark", modes=loop.t("list").join(loop.STARTS))))
+        self.assertTrue(stops([{**CHROME, "start": "away"}], loop.t("arm.start", name="chrome", modes=loop.t("list").join(loop.STARTS))))
 
     def test_a_proxied_arm_is_compared_with_a_proxied_chrome(self):
         arms = {a["name"]: a for a in loop.resolve(json.loads((ROOT / "arms/proxy.json").read_text("utf-8")))}
@@ -88,6 +90,24 @@ class Proxies(unittest.TestCase):
 
 
 class RunConfiguration(unittest.TestCase):
+    def test_language_override_reaches_arena_and_links(self):
+        for lang, default in [("en", "zh"), ("zh", "en")]:
+            with mock.patch.dict(os.environ, RANGE_LANG=default), mock.patch.object(loop, "LOCAL", True), \
+                    mock.patch.object(sys, "argv", ["loop.py", "--run", "r_sample", "--people-link", "--lang", lang]), \
+                    mock.patch("loop.subprocess.run") as run, contextlib.redirect_stdout(io.StringIO()) as output:
+                run.return_value = mock.Mock(returncode=0, stdout=b'{"url":"https://example.test/?x=1&lang=old#here"}')
+                loop.main()
+                self.assertEqual(run.call_args.kwargs["env"]["RANGE_LANG"], lang)
+                url = f"https://example.test/?x=1&lang={lang}#here"
+                self.assertEqual(output.getvalue().strip(), loop.t("loop.link", url=url, run="r_sample"))
+
+    def test_invalid_language_stops_before_inviting(self):
+        with mock.patch.dict(os.environ, RANGE_LANG="fr"), mock.patch.object(loop, "arena") as arena, \
+                mock.patch.object(sys, "argv", ["loop.py", "--run", "r_sample", "--people-link"]):
+            with self.assertRaisesRegex(SystemExit, "RANGE_LANG"):
+                loop.main()
+            arena.assert_not_called()
+
     def test_local_cli_does_not_call_ssh(self):
         with mock.patch.object(loop, "LOCAL", True), mock.patch("loop.subprocess.run") as run:
             run.return_value = mock.Mock(returncode=0, stdout=b"ok")
@@ -112,10 +132,10 @@ class RunConfiguration(unittest.TestCase):
             loop.arena("invite", "--note", "one person's test")
             command = run.call_args.args[0]
             self.assertEqual(command[-2], "runner@example.com")
-            self.assertEqual(shlex.split(command[-1]), ["/srv/my range/cli", "invite", "--note", "one person's test"])
+            self.assertEqual(shlex.split(command[-1]), ["env", "RANGE_LANG=" + loop.language(), "/srv/my range/cli", "invite", "--note", "one person's test"])
 
     def test_bad_run_names_stop_before_any_files_or_invites(self):
-        for run in ("../r_example", "r_../other", "r_", "r_中文"):
+        for run in ("../r_example", "r_../other", "r_", CJK_RUN_ID):
             with mock.patch.object(sys, "argv", ["loop.py", "--run", run, "--people-link"]), \
                     mock.patch.object(loop, "arena") as arena, contextlib.redirect_stderr(io.StringIO()):
                 with self.assertRaises(SystemExit):
@@ -149,9 +169,9 @@ class Report(unittest.TestCase):
         self.assertEqual((samples["chrome"]["groups"], samples["chrome"]["missing"]), (21, 0))
         self.assertEqual((samples["human-desktop"]["groups"], samples["human-desktop"]["missing"], samples["human-desktop"]["left_out"]), (2, 18, 2))
         self.assertEqual(samples["waymark"]["missing"], 20)
-        self.assertIn("没有一次做完", text)
-        self.assertIn("只是线索", text)
-        self.assertIn("软件渲染", text)
+        self.assertIn(loop.t("loop.absent"), text)
+        self.assertIn(loop.t("loop.short", names=loop.t("list").join(["human-desktop", "waymark"])), text)
+        self.assertIn(loop.t("loop.software", name="chrome"), text)
 
 
 if __name__ == "__main__":

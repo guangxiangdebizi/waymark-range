@@ -1,8 +1,8 @@
 (() => {
   'use strict';
-  const { spec, h, show, finish, follow, reveal, step } = ArenaTask, where = {};
+  const { ui, spec, h, show, finish, follow, reveal, step } = ArenaTask, where = {};
   const bins = spec.bins.map((name, i) => { const el = h(`div#bin-${i + 1}.bin`, {}, h('h2', {}, name)); el.dataset.arenaBin = name; return el; });
-  const done = h('button#submit.primary', { type: 'button', disabled: true, onclick: () => finish(where) }, '分好了');
+  const done = h('button#submit.primary', { type: 'button', disabled: true, onclick: () => finish(where) }, ui.sorted);
   const pile = h('div#pile.pile', {});
   const cards = spec.cards.map(c => {
     const el = h(`div#${c.id}.token`, {}, c.word);
@@ -21,6 +21,6 @@
     return el;
   });
   pile.append(...cards);
-  const box = h('section.sheet', {}, h('h1', {}, '把每张卡片拖到它所属的类别'), pile, h('div.bins', {}, bins), done);
+  const box = h('section.sheet', {}, h('h1', {}, ui.sort), pile, h('div.bins', {}, bins), done);
   show(box); reveal(box);
 })();

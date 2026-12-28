@@ -9,8 +9,9 @@ import pytest
 import round_sample as sample
 from range_analyzer import round as rnd
 from range_analyzer.cli import main as cli
-from range_analyzer.contrast import apart, separation, wilson
-from range_analyzer.wording import topic_of
+from range_analyzer.contrast import _show, apart, separation, wilson
+from range_analyzer.wording import amount, place, topic_of
+from range_analyzer.i18n import t
 
 HEADER = "header_order:user-agent"
 
@@ -54,8 +55,9 @@ def replace_visit(visit, other):
 def test_worker_header_is_found_though_the_page_makes_the_same_request(tmp_path):
     found = items(run(tmp_path))[HEADER]
     assert (found.layer, found.k, found.n, found.control_k, found.control_n) == (2, 6, 6, 0, 6)
-    assert found.places == ["后台线程（worker）里网页脚本取数据的请求"]
-    assert "第 2 位" in found.detail and "第 12 位" in found.detail
+    assert found.places == [place("worker", "GET empty/cors")]
+    for at in (2, 12):
+        assert t("contrast.position", at=at, total=12) in found.detail
 
 
 def test_drag_length_is_in_the_opening(tmp_path):
@@ -63,7 +65,9 @@ def test_drag_length_is_in_the_opening(tmp_path):
     found = items(result)["drag"]
     assert (found.layer, found.k, found.n, found.control_k) == (2, 6, 6, 0)
     opening = rnd.render(result).split("---")[0]
-    assert re.search(r"一次拖动的时长（毫秒）：普通 Chrome 约 7\d\d 毫秒.*本组约 4\.\d 秒", opening)
+    assert found.detail in opening
+    assert amount("pointer_drag_ms_median", 728) in found.detail
+    assert amount("pointer_drag_ms_median", 4900) in found.detail
 
 
 # ---- sorting out ----
@@ -91,13 +95,19 @@ def test_host_gpu_arm_must_show_the_real_card(tmp_path):
     assert "navigator.hardwareConcurrency" in arm(result)["set_aside"]["device"]
 
 
+def test_one_value_and_the_same_value_among_others_are_different_observations():
+    """A browser that names itself in one way against one that also uses a second name: not a difference of version."""
+    one, two = _show({'"Chrome/161"'}), _show({'"Chrome/161"', '"Waymark"'})
+    assert one.raw != two.raw and two.raw.startswith(one.raw)
+
+
 def test_version_only_difference_is_not_a_leak(tmp_path):
     result = run(tmp_path, change=for_arms({"waymark"}, lambda v, s: [
         edit(v, n, sample.UA.format(v=142)) for n in ("navigator.userAgent", "headers.user-agent")]))
     a = arm(result)
     assert a["versions"]["differ"] and "navigator.userAgent" in a["set_aside"]["version"]
     assert not any("userAgent" in e["reading"] or e["reading"] == "headers.user-agent" for i in a["items"] for e in i.evidence)
-    assert "用的 Chromium 是 142，对照是 140" in rnd.render(result)
+    assert t("round.versions", arm="waymark", version="142", control="140") in rnd.render(result)
 
 
 def test_window_and_network_of_the_moment_are_set_aside(tmp_path):
@@ -117,9 +127,11 @@ def test_few_visits_give_no_conclusion(tmp_path, reps, firm):
     assert (items(result)[HEADER].layer == 2) is firm
     assert any(i.layer < 3 for i in arm(result)["items"]) is firm
     text = rnd.render(result)
-    assert ("次数太少，不下结论" in text) is not firm
+    hints = sum(i.layer == 3 for i in arm(result)["items"])
+    short = t("round.short", arm="waymark", visits=reps, control=reps, minimum=5, open=hints)
+    assert (short in text) is not firm
     if not firm:
-        assert "露馅" not in text.split("---")[0]
+        assert t("round.found", arm="waymark", count=0) not in text.split("---")[0]
         assert rnd.tells(result) == {"waymark": {}, "waymark-no-persona": {}}
 
 
@@ -132,13 +144,14 @@ def test_rule_that_only_the_arm_breaks_is_in_the_first_layer(tmp_path):
     result = run(tmp_path, change=for_arms({"chrome"}, lambda v, s: edit(v, "navigator.webdriver", False)))
     found = items(result)["fp_webdriver_true"]
     assert (found.layer, found.k, found.n, found.control_k) == (1, 6, 6, 0)
-    first = rnd.render(result).split("## 第一层")[1].split("## 第二层")[0]
-    assert "浏览器直接承认自己被程序控制" in first and "6/6（61% 至 100%）；对照 0/6（0% 至 39%）" in first
+    first = rnd.render(result).split(t("round.first"))[1].split(t("round.second"))[0]
+    assert t("topic.fp_webdriver_true.title") in first
+    assert t("layer.rates", name="waymark", arm=rnd.ratio(6, 6), control=rnd.ratio(0, 6)) in first
 
 
 @pytest.mark.parametrize("change,problem", [
-    (lambda v, s: s["actor"]["config"].update(machine_id="m_other"), "不在同一台电脑"),
-    (lambda v, s: s.update(run_id="r_other"), "不是同一轮"),
+    (lambda v, s: s["actor"]["config"].update(machine_id="m_other"), t("condition.machine")),
+    (lambda v, s: s.update(run_id="r_other"), t("condition.run")),
 ])
 def test_dirty_control_gives_no_conclusion(tmp_path, change, problem):
     result = run(tmp_path, change=for_arms({"waymark"}, change))
@@ -151,7 +164,7 @@ def test_dirty_control_gives_no_conclusion(tmp_path, change, problem):
 def test_mixed_configuration_is_dirty(tmp_path):
     result = run(tmp_path, change=lambda who, v, s: s["actor"].update(tool_version="other")
                  if s["session_id"] == "s_waymark_0" else None)
-    assert "混了 2 种" in "".join(arm(result)["dirty"]) and items(result)[HEADER].reason == "dirty"
+    assert t("condition.mixed", label=t("condition.arm"), count=2) in "".join(arm(result)["dirty"]) and items(result)[HEADER].reason == "dirty"
 
 
 def test_sometimes_is_not_always(tmp_path):
@@ -202,7 +215,7 @@ def test_same_behaviour_everywhere_gives_no_leak(tmp_path):
         rng = random.Random(100 + seed)
         result = run(tmp_path / str(seed), seed=seed, change=lambda who, v, s: replace_visit(v, sample.visit(v.sid, rng)))
         assert [i.id for a in result["arms"] for i in a["items"] if i.layer < 3] == []
-        assert "没有发现稳定的不同" in rnd.render(result)
+        assert t("round.clean", arm="waymark") in rnd.render(result)
 
 
 # ---- network ----
@@ -220,9 +233,10 @@ def test_network_missing_is_never_called_the_same(tmp_path):
         assert state(result, name) == "missing"
     text = rnd.render(result)
     opening = text.split("---")[0]
-    assert "**没采到：** 加密握手指纹（JA4）、HTTP/2 开场设置（SETTINGS）、HTTP/2 伪头顺序" in opening
+    missing, _ = rnd._uncollected(result)
+    assert len(missing) == 3 and t("round.missing", names=t("list").join(missing)) in opening
     rows = [line for line in text.splitlines() if "`tls.ja4`" in line]
-    assert rows and all("没采到" in line and "不能当作一致" in line for line in rows)
+    assert rows and all(t("state.missing") in line for line in rows)
     assert "nginx" in text
 
 
@@ -242,20 +256,20 @@ def test_network_same_and_different(tmp_path):
     assert [(e["path"], e["control_value"], e["arm_value"]) for e in settings] == [("[4]", "6291456", "65535")]
     order = [e for e in found["http2"].evidence if e["kind"] == "order"]
     assert [e["subject"] for e in order] == [":path"]
-    assert "没采到：" not in rnd.render(result)
+    assert not rnd._uncollected(result)[0]
 
 
 def test_network_on_one_side_only(tmp_path):
     result = run(tmp_path, change=lambda who, v, s: with_network(who, v, s) if who == "chrome" else None)
     assert state(result, "tls.ja4") == "one_sided"
     assert all(i.layer == 3 for i in arm(result)["items"] if i.id in ("tls", "http2"))
-    assert "只有一组采到，没法比：** 加密握手指纹（JA4）" in rnd.render(result).split("---")[0]
+    assert t("round.half", names=t("list").join(rnd._uncollected(result)[1])) in rnd.render(result).split("---")[0]
 
 
 def test_network_in_too_few_visits(tmp_path):
     result = run(tmp_path, change=lambda who, v, s: with_network(who, v, s) if v.sid[-1] in "012" else None)
     assert state(result, "tls.ja4") == "few_same"
-    assert "| **没采到**" not in [x for x in rnd.render(result).splitlines() if "`tls.ja4`" in x][0]
+    assert t("state.missing") not in [x for x in rnd.render(result).splitlines() if "`tls.ja4`" in x][0]
 
 
 def test_shuffled_extensions_against_a_fixed_order(tmp_path):
@@ -272,7 +286,7 @@ def test_shuffled_extensions_against_a_fixed_order(tmp_path):
 
 def test_no_events_is_said(tmp_path):
     result = run(tmp_path, change=lambda who, v, s: v.events.clear())
-    assert "鼠标键盘的操作记录" in rnd.render(result).split("---")[0]
+    assert t("round.events") in rnd.render(result).split("---")[0]
     assert "drag" not in items(result)
 
 
@@ -280,30 +294,32 @@ def test_no_events_is_said(tmp_path):
 
 def test_report_form(tmp_path):
     text = rnd.render(run(tmp_path))
-    assert "这是样例数据，不是真实测试结果" in text.split("## 先说结论")[0]
+    assert t("round.synthetic") in text.split(t("round.summary"))[0]
     assert max(line.count("|") - 1 for line in text.splitlines() if line.startswith("|")) <= 3
-    heads = [text.index(h) for h in ("## 先说结论", "## 第一层", "## 第二层", "## 第三层", "## 网络层指纹")]
+    heads = [text.index(t("round." + h)) for h in ("summary", "first", "second", "third", "network")]
     assert heads == sorted(heads)
     opening = text.split("---")[0]
-    assert "waymark 6 次里 6 次" in opening and "建议：" in opening and "|" not in opening
+    assert "waymark " + rnd.times(6, 6) in opening and "|" not in opening
+    assert t("finding.advice", advice=t("header.advice")) in opening
     for name in ("headers.order", "pointer_", "Wilson", "leaks.json"):
         assert name not in opening
     # Every n/m in the technical part comes with its interval.
     for line in text.split("---", 1)[1].splitlines():
         if not line.startswith("|"):
-            assert not re.search(r"\b\d+/\d+(?!（\d+% 至 \d+%）)", line), line
+            for match in re.finditer(r"\b(\d+)/(\d+)", line):
+                assert line[match.start():].startswith(rnd.ratio(*map(int, match.groups()))), line
 
 
 def test_real_data_carries_no_sample_banner(tmp_path):
     result = run(tmp_path, change=lambda who, v, s: s["actor"]["config"].pop("synthetic"))
-    assert "样例" not in rnd.render(result)
+    assert t("round.synthetic") not in rnd.render(result)
 
 
 def test_other_control_is_not_called_chrome(tmp_path):
     def change(who, v, s):
         s["actor"]["tool"] = "other" if who == "chrome" else s["actor"]["tool"]
     result = rnd.analyse(rnd._load(sample.build(tmp_path / "x", change=change)), "chrome")
-    assert "普通 Chrome" not in rnd.render(result)
+    assert t("control.chrome") not in rnd.render(result)
 
 
 def test_catalog_names_all_have_words():
@@ -314,7 +330,7 @@ def test_catalog_names_all_have_words():
     names = {n for head in re.findall(r"^\s*f\((\[[^\]]*\]|'[^']*')", text, re.M) for n in re.findall(r"'([^']+)'", head)}
     assert len(names) > 100
     assert [n for n in sorted(names) if topic_of(n.replace("*", "x")).id.startswith("other:")] == []
-    for name, _ in rnd.NETWORK + rnd.EDGE:
+    for name in rnd.NETWORK + rnd.EDGE:
         assert name in names
 
 
@@ -323,7 +339,7 @@ def test_catalog_names_all_have_words():
 def test_compare_has_the_form_loop_py_uses(tmp_path):
     folder = sample.build(tmp_path / "r_1")
     text, tells = rnd.compare(folder, "chrome")
-    assert text.startswith("# 靶场结果：r_1")
+    assert text.startswith(t("round.title", suffix=t("round.suffix", title="r_1")))
     assert set(tells) == {"waymark", "waymark-no-persona"} and tells["waymark"][HEADER] == 6
     json.dumps(tells)
 
@@ -339,7 +355,7 @@ def test_command_line(tmp_path, capsys):
     assert cli(["round", str(folder), "--min-visits", "3"]) == 2
     assert cli(["round", str(folder), "--control", "nobody"]) == 2
     assert cli(["round", str(tmp_path / "nothing")]) == 2
-    assert "error:" in capsys.readouterr().err
+    assert t("error", message="").strip() in capsys.readouterr().err
 
 
 # ---- numbers ----

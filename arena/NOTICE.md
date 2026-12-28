@@ -1,3 +1,5 @@
-# Third-party sources and licences
+[Chinese edition](NOTICE.zh-CN.md)
 
-The [English notice](../NOTICE.md) and [中文说明](../NOTICE.zh-CN.md) cover the arena, analyzer, loop and work range.
+# Third-party sources and licenses
+
+The [project notice](../NOTICE.md) covers the arena, analyzer, loop and work range.

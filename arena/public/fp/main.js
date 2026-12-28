@@ -1,6 +1,10 @@
 // Window-only collectors: screen, WebGL in full, canvas, audio, fonts, media, WebRTC, storage, CSS and layout.
 (() => {
   'use strict';
+  // Fixed multilingual samples exercise font fallback. Changing them would change recorded measurements.
+  const CANVAS_TEXT = 'Cwm fjordbank gly \u6e2f\u5c9b \ud83d\ude03';
+  const METRICS_TEXT = 'Hxg\u4e2d';
+  const SVG_TEXT = 'Cwm fjord \u6e2f\u5c9b \ud83d\ude03';
   const { hash } = ArenaEnv;
   const plain = v => (ArrayBuffer.isView(v) ? Array.from(v) : v === undefined ? null : v);
   const round = v => Math.round(v * 1000) / 1000;
@@ -72,8 +76,8 @@
 
   function draw(ctx) {
     ctx.fillStyle = '#f60'; ctx.fillRect(100, 1, 62, 20);
-    ctx.fillStyle = '#069'; ctx.font = '11pt "no-such-font-123"'; ctx.fillText('Cwm fjordbank gly \u6e2f\u5c9b \ud83d\ude03', 2, 15);
-    ctx.fillStyle = 'rgba(102, 204, 0, 0.2)'; ctx.font = '18pt Arial'; ctx.fillText('Cwm fjordbank gly \u6e2f\u5c9b \ud83d\ude03', 4, 45);
+    ctx.fillStyle = '#069'; ctx.font = '11pt "no-such-font-123"'; ctx.fillText(CANVAS_TEXT, 2, 15);
+    ctx.fillStyle = 'rgba(102, 204, 0, 0.2)'; ctx.font = '18pt Arial'; ctx.fillText(CANVAS_TEXT, 4, 45);
     ctx.globalCompositeOperation = 'multiply';
     for (const [color, x, y] of [['#f2f', 40, 40], ['#2ff', 80, 40], ['#ff2', 60, 80]]) { ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, 40, 0, Math.PI * 2, true); ctx.closePath(); ctx.fill(); }
     ctx.globalCompositeOperation = 'source-over';
@@ -87,7 +91,7 @@
     // One flat colour must read back exactly. Added noise shows here without knowing the device's true picture.
     c.probe('canvas', 'canvas.flat_fill_errors', () => { const [, ctx] = make(64, 64); ctx.fillStyle = 'rgb(120,130,140)'; ctx.fillRect(0, 0, 64, 64); const d = ctx.getImageData(0, 0, 64, 64).data; let bad = 0; for (let i = 0; i < d.length; i += 4) if (d[i] !== 120 || d[i + 1] !== 130 || d[i + 2] !== 140 || d[i + 3] !== 255) bad++; return bad; });
     c.probe('canvas', 'canvas.data_url_agrees', () => { const [el, ctx] = make(32, 32); ctx.fillStyle = '#0a7'; ctx.fillRect(0, 0, 32, 32); const [el2, ctx2] = make(32, 32); ctx2.putImageData(ctx.getImageData(0, 0, 32, 32), 0, 0); return el.toDataURL() === el2.toDataURL(); });
-    c.probe('canvas', 'canvas.text_metrics', () => { const [, ctx] = make(10, 10); ctx.font = '16px sans-serif'; const m = ctx.measureText('Hxg\u4e2d'); return ['width', 'actualBoundingBoxAscent', 'actualBoundingBoxDescent', 'fontBoundingBoxAscent', 'fontBoundingBoxDescent', 'actualBoundingBoxLeft', 'actualBoundingBoxRight'].map(k => round(m[k] ?? -1)); });
+    c.probe('canvas', 'canvas.text_metrics', () => { const [, ctx] = make(10, 10); ctx.font = '16px sans-serif'; const m = ctx.measureText(METRICS_TEXT); return ['width', 'actualBoundingBoxAscent', 'actualBoundingBoxDescent', 'fontBoundingBoxAscent', 'fontBoundingBoxDescent', 'actualBoundingBoxLeft', 'actualBoundingBoxRight'].map(k => round(m[k] ?? -1)); });
     c.probe('canvas', 'canvas.winding', () => { const [, ctx] = make(20, 20); ctx.rect(0, 0, 10, 10); ctx.rect(2, 2, 6, 6); return !ctx.isPointInPath(5, 5, 'evenodd'); });
     c.later('canvas', 'canvas.formats', async () => { const [el, ctx] = make(8, 8); ctx.fillRect(0, 0, 4, 4); return Object.fromEntries(['image/webp', 'image/jpeg', 'image/avif'].map(t => [t, el.toDataURL(t).startsWith(`data:${t}`)])); });
   }
@@ -142,7 +146,7 @@
     c.probe('other', 'js.stack_depth', () => { let n = 0; const go = () => { n++; go(); }; try { go(); } catch (e) { return { depth: Math.round(n / 100) * 100, error: e.constructor.name, message: String(e.message).slice(0, 60) }; } return null; });
     c.probe('other', 'svg.text_rects', () => {
       const ns = 'http://www.w3.org/2000/svg', svg = document.createElementNS(ns, 'svg'), text = document.createElementNS(ns, 'text'); svg.dataset.arena = 'probe'; svg.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden';
-      text.textContent = 'Cwm fjord \u6e2f\u5c9b \ud83d\ude03'; text.style.font = '200px sans-serif'; svg.append(text); document.body.append(svg);
+      text.textContent = SVG_TEXT; text.style.font = '200px sans-serif'; svg.append(text); document.body.append(svg);
       const b = text.getBBox(), first = text.getExtentOfChar(0), out = { length: round(text.getComputedTextLength()), part: round(text.getSubStringLength(1, 5)), box: [b.x, b.y, b.width, b.height].map(round), char: [first.x, first.y, first.width, first.height].map(round) };
       out.agree = Math.abs(out.length - text.getSubStringLength(0, text.getNumberOfChars())) < 0.01; svg.remove();
       return out;

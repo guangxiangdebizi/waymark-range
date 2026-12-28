@@ -1,6 +1,16 @@
+[Simplified Chinese](README.zh-CN.md)
+
 # Work range
 
 Does a browser agent finish a job correctly, once, and without an unwanted side effect? These tests use made-up sites on loopback. A seed determines their records. A judge checks the answer, the requests and what the site accepted. The drivers run fixed steps without a language model. See the [design](DESIGN.md) and [browser measurements](../README.md).
+
+## Choose a language
+
+English is the default. Set `RANGE_LANG=en` or `RANGE_LANG=zh` before starting the process. Any other value stops the run. The setting covers the sites, scenario list, instructions, check names and report. Use a separate output directory for each language.
+
+For example, the English order table has a **Refunded** filter and an **Amount** sort button. The creator feed shows compact view counts such as 12.3K and provides the exact count in the counter’s `title` attribute. Changing languages preserves the seeded order IDs, amounts, positions and faults.
+
+The three `metadata/table-*` reading exercises deliberately show a complete table in the language named by the scenario (Chinese, German or Arabic). The instructions and report stay in the language you selected. A few Unicode inputs test entry and read-back. The upload and download fixtures keep their original filenames on disk. English instructions use a local file URL for the sample video.
 
 ## Run
 
@@ -8,7 +18,9 @@ Use Node 22.13 or later. Run these commands in `work/`. Listing scenarios and te
 
 ```bash
 npm test
+RANGE_LANG=zh npm test
 node run.mjs --list
+RANGE_LANG=zh node run.mjs --list
 ```
 
 For the Playwright control, install the arena's locked dependency and point `ARENA_CHROME` to your Chrome executable. With no override the control uses the installed Chrome channel.
@@ -33,8 +45,8 @@ node run.mjs --arms waymark,playwright --only metadata/feed-pages \
 
 ## Read the result
 
-Each run appends a line to `results.jsonl`. The next invocation skips existing combinations of scenario, arm and seed, including failures. Use an empty output directory to rerun a failure or change builds. The default is `out/work-latest` at the repository root.
+Each run appends a line to `results.jsonl` with `lang` set to `en` or `zh`. The runner treats older rows without `lang` as Chinese and refuses to append results in a different language. It leaves existing rows intact. The next invocation skips existing combinations of scenario, arm and seed, including failures. Use an empty output directory to rerun a failure or change builds. The default is `out/work-latest` at the repository root.
 
 `report.md` shows successes with a 95% interval, per-scenario medians, calls and reply sizes where available, and failures by seed. Small samples give wide intervals. Inspect individual checks in the JSONL, including missing or repeated items. A failure without a `known` marker makes the command exit unsuccessfully. Keep reports private because they can include paths and hardware details.
 
-To add a job, define the world in `sites/` and the task, steps and judge in `scenarios/`. Add a wrong-answer example for each check in `test/judges/`. See [contributing](../CONTRIBUTING.md).
+To add a job, define the world in `sites/` and the task, steps and judge in `scenarios/`. Add the same keys and placeholders to [English](i18n/en.json) and [Chinese](i18n/zh.json). Use stable selectors or catalogue labels in both drivers. Add a wrong-answer example for each check in `test/judges/`. See [contributing](../CONTRIBUTING.md).

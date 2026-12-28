@@ -28,6 +28,7 @@ from typing import Any, Iterable
 
 import numpy as np
 
+from .i18n import Parser, error_text, t
 from .raw import Surfaces, rows, stream
 from .schema import ContractError
 
@@ -391,7 +392,7 @@ def read_round(folder: Path) -> list[dict[str, Any]]:
     """One entry per session: its row, static values and sequences."""
     folder = Path(folder)
     if not (folder / "sessions.jsonl").exists():
-        raise ContractError(f"{folder}: no sessions.jsonl; is this an export?")
+        raise ContractError(t("learn.no_file", folder=folder))
     prints, events, tasks = defaultdict(list), defaultdict(list), defaultdict(list)
     for name, into in (("fingerprints.jsonl", prints), ("events.jsonl", events), (Path("extra") / "tasks.jsonl", tasks)):
         for row in rows(folder / name):
@@ -438,7 +439,7 @@ def write_part(folder: Path, sessions: list[dict[str, Any]], labels: list[dict[s
 
 def export(folders: list[Path], out: Path, share: float = .2, by: str = "strict", salt: str = "arena") -> dict[str, Any]:
     if not 0 <= share < 1:
-        raise ContractError("--sealed must be from 0 to below 1")
+        raise ContractError(t("learn.share"))
     out = Path(out)
     sessions, known = [], set()
     for folder in folders:
@@ -447,10 +448,10 @@ def export(folders: list[Path], out: Path, share: float = .2, by: str = "strict"
                 known.add(s["row"]["session_id"])
                 sessions.append(s)
     if not sessions:
-        raise ContractError("no sessions")
+        raise ContractError(t("learn.empty"))
     before = json.loads((out / "groups.json").read_text(encoding="utf-8")) if (out / "groups.json").exists() else {}
     if before and before.get("by") != by:
-        raise ContractError(f"{out} was split by {before.get('by')}, not by {by}; use another folder, or the sealed part gets into the open one")
+        raise ContractError(t("learn.by", out=out, previous=before.get("by"), by=by))
     groups = group_sessions([s["row"] for s in sessions], by)
     members: dict[str, set[str]] = defaultdict(set)
     for s in sessions:
@@ -460,7 +461,7 @@ def export(folders: list[Path], out: Path, share: float = .2, by: str = "strict"
     for s in sessions:
         split[place[groups[s["row"]["session_id"]]]].append(s)
     if not split["open"]:
-        raise ContractError(f"all {len(set(groups.values()))} group(s) fell into the sealed part; collect from more people and computers, or lower --sealed")
+        raise ContractError(t("learn.all", groups=len(set(groups.values()))))
     out.mkdir(parents=True, exist_ok=True)
     opened = (out / "sealed" / "OPENED.jsonl").read_text(encoding="utf-8") if (out / "sealed" / "OPENED.jsonl").exists() else ""
     for name in ("open", "sealed"):  # written anew: whoever is no longer in the exports is no longer in here
@@ -479,8 +480,8 @@ def export(folders: list[Path], out: Path, share: float = .2, by: str = "strict"
         sites[label_row(0, s, "", "")["arm"]].add(site_of(s))
     schema = {"schema_version": SCHEMA_VERSION, "made_at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "from": [Path(f).name for f in folders], "split_by": by, "sealed_share": share,
               "groups_are_independent": by == "strict", "sites_by_arm": {arm: sorted(v) for arm, v in sorted(sites.items())}, "arms_missing_in_the_sealed_part": missing, "left_out_because_groups_grew_together": torn,
-              "sequences": {k: {"features": FEATURES[k], "kind": KINDS.get(k), "key_class": KEY_CLASSES if k == "key" else None, "ends_after_ms_without_a_step": GAP_MS[k], "dt": "ms since the step before, 0 at the start", "missing": "NaN"} for k in FEATURES},
-              "static": {"codes": "place in static_columns.json, -1 asked but not there, -2 an answer that the open part does not know, -3 not asked by the site at that time, or not answered in time", "numbers": "the value where it is a number, else NaN"}, "labels": LABELS, "counts": counts}
+              "sequences": {k: {"features": FEATURES[k], "kind": KINDS.get(k), "key_class": KEY_CLASSES if k == "key" else None, "ends_after_ms_without_a_step": GAP_MS[k], "dt": t("learn.dt"), "missing": "NaN"} for k in FEATURES},
+              "static": {"codes": t("learn.codes"), "numbers": t("learn.numbers")}, "labels": LABELS, "counts": counts}
     (out / "schema.json").write_text(json.dumps(schema, indent=1, ensure_ascii=False), encoding="utf-8")
     return schema
 
@@ -520,7 +521,7 @@ class Data:
 def _read(out: Path, name: str) -> Data:
     schema = json.loads((out / "schema.json").read_text(encoding="utf-8"))
     if schema["schema_version"] != SCHEMA_VERSION:
-        raise ContractError(f"{out}: schema {schema['schema_version']}, this program reads {SCHEMA_VERSION}")
+        raise ContractError(t("learn.version", out=out, version=schema["schema_version"], expected=SCHEMA_VERSION))
     return Data(out / name, json.loads((out / "open" / "static_columns.json").read_text(encoding="utf-8")), schema)
 
 
@@ -535,33 +536,36 @@ def open_sealed(out: Path | str, milestone: str, why: str) -> Data:
     ledger = out / "sealed" / "OPENED.jsonl"
     looked = [json.loads(line) for line in ledger.read_text(encoding="utf-8").splitlines() if line]
     if not milestone or not why:
-        raise ContractError("say for which milestone and why")
+        raise ContractError(t("learn.milestone"))
     if any(look["milestone"] == milestone for look in looked):
-        raise ContractError(f"the sealed part was opened for {milestone} already ({len(looked)} looks so far); a second look would make it training data")
+        raise ContractError(t("learn.opened", milestone=milestone, looks=len(looked)))
     with ledger.open("a", encoding="utf-8") as handle:
         handle.write(json.dumps({"at": datetime.now(timezone.utc).isoformat(timespec="seconds"), "milestone": milestone, "why": why}, ensure_ascii=False) + "\n")
     return _read(out, "sealed")
 
 
 def main(argv: list[str] | None = None) -> int:
-    p = argparse.ArgumentParser(prog="range_analyzer learn", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("folders", nargs="+", type=Path, help="exports of the range (out/r_...)")
+    p = Parser(prog="range_analyzer learn", description=t("learn.help"), formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("folders", nargs="+", type=Path, help=t("learn.folders"))
     p.add_argument("--out", type=Path, required=True)
-    p.add_argument("--sealed", type=float, default=.2, help="share of the groups that training never sees")
-    p.add_argument("--split-by", choices=["strict", "machine", "participant"], default="strict", help="what keeps sessions together; anything but strict makes the sealed part easier than it should be")
-    p.add_argument("--salt", default="arena", help="another word draws other groups; keep it once training has begun")
+    p.add_argument("--sealed", type=float, default=.2, help=t("learn.sealed"))
+    p.add_argument("--split-by", choices=["strict", "machine", "participant"], default="strict", help=t("learn.split"))
+    p.add_argument("--salt", default="arena", help=t("learn.salt"))
     args = p.parse_args(argv)
     try:
         schema = export(args.folders, args.out, args.sealed, args.split_by, args.salt)
     except (ContractError, OSError, json.JSONDecodeError, ValueError) as error:
-        print(f"error: {error}", file=sys.stderr)
+        print(t("error", message=error_text(error)), file=sys.stderr)
         return 2
     for name, c in schema["counts"].items():
-        print(f"{name}: {c['sessions']} sessions in {c['groups']} groups, {c['static_columns']} static columns that differ, " + ", ".join(f"{c[k]['sequences']} {k} sequences" for k in FEATURES))
+        sequences = t("list").join(t("learn.sequence", kind=k, count=c[k]["sequences"]) for k in FEATURES)
+        print(t("learn.counts", name=name, sessions=c["sessions"], groups=c["groups"],
+                columns=c["static_columns"], sequences=sequences))
     if len({tuple(v) for v in schema["sites_by_arm"].values()}) > 1:
-        print("the arms were not recorded by the same versions of the site: " + "; ".join(f"{arm}: {', '.join(v)}" for arm, v in schema["sites_by_arm"].items()) + ". Leave out the columns with -3, or a model learns the version.")
+        versions = t("clauses").join(arm + " " + t("list").join(v) for arm, v in schema["sites_by_arm"].items())
+        print(t("learn.versions", versions=versions))
     if schema["arms_missing_in_the_sealed_part"]:
-        print("the sealed part has nobody of: " + ", ".join(schema["arms_missing_in_the_sealed_part"]) + ". It cannot judge these; collect from more computers or people.")
+        print(t("learn.missing", arms=t("list").join(schema["arms_missing_in_the_sealed_part"])))
     if schema["left_out_because_groups_grew_together"]:
-        print(f"{len(schema['left_out_because_groups_grew_together'])} group(s) left out: they now join sessions of the open and of the sealed part")
+        print(t("learn.left", count=len(schema["left_out_because_groups_grew_together"])))
     return 0

@@ -2,6 +2,7 @@ import json
 
 import pytest
 
+from range_analyzer.i18n import t
 from range_analyzer.schema import ContractError, load_dataset, order_events
 from helpers import ev
 
@@ -61,8 +62,9 @@ def test_broken_session_rows_abort(tmp_path, changes):
 
 
 def test_duplicate_session_id_aborts(tmp_path):
-    with pytest.raises(ContractError, match="duplicate"):
+    with pytest.raises(ContractError) as error:
         load_dataset(*write(tmp_path, [session(), session()]))
+    assert str(error.value) == t("schema.duplicate", where="s.jsonl:2", session="s")
 
 
 def test_out_of_order_and_retransmitted_events():

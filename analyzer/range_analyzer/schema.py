@@ -14,6 +14,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Iterator
 
+from .i18n import t
+
 ACTOR_TYPES = {"human", "agent"}
 TOOLS = {"plain-chrome", "waymark", "opendive", "plain-chrome-cdp", "other"}
 SOURCES = {"http", "tls", "js"}
@@ -47,6 +49,9 @@ class Session:
     device_class: str
     fingerprints: list[dict[str, Any]] = field(default_factory=list)
     events: list[dict[str, Any]] = field(default_factory=list)
+    lang: str | None = None
+    consent_lang: str | None = None
+    lang_changed: bool = False
 
     @property
     def is_agent(self) -> bool:
@@ -114,26 +119,28 @@ def _load_sessions(path: Path) -> dict[str, Session]:
     for number, row in _rows(path):
         where = f"{path.name}:{number}"
         if not isinstance(row, dict):
-            raise ContractError(f"{where}: not a JSON object")
+            raise ContractError(t("schema.object", where=where))
         actor = row.get("actor")
         if not isinstance(actor, dict) or actor.get("type") not in ACTOR_TYPES:
-            raise ContractError(f"{where}: actor.type must be one of {sorted(ACTOR_TYPES)}")
+            raise ContractError(t("schema.actor", where=where, choices=t("list").join(sorted(ACTOR_TYPES))))
         if actor.get("tool") not in TOOLS:
-            raise ContractError(f"{where}: actor.tool must be one of {sorted(TOOLS)}")
+            raise ContractError(t("schema.tool", where=where, choices=t("list").join(sorted(TOOLS))))
         for name in ("session_id", "run_id"):
             if not isinstance(row.get(name), str) or not row[name]:
-                raise ContractError(f"{where}: {name} must be a non-empty string")
+                raise ContractError(t("schema.string", where=where, name=name))
         if row["session_id"] in sessions:
-            raise ContractError(f"{where}: duplicate session_id {row['session_id']}")
+            raise ContractError(t("schema.duplicate", where=where, session=row["session_id"]))
         if actor["type"] == "human" and not row.get("participant_id"):
             # Without it a person could land in both train and test.
-            raise ContractError(f"{where}: human sessions need participant_id")
+            raise ContractError(t("schema.participant", where=where))
         sessions[row["session_id"]] = Session(
             session_id=row["session_id"],
             run_id=row["run_id"],
             participant_id=str(row["participant_id"]) if row.get("participant_id") else None,
             started_at=str(row.get("started_at") or ""),
             consent_version=row.get("consent_version"),
+            lang=row.get("lang"), consent_lang=row.get("consent_lang"),
+            lang_changed=row.get("lang_changed") is True,
             actor_type=actor["type"],
             tool=actor["tool"],
             tool_version=str(actor.get("tool_version") or "unknown"),
@@ -141,7 +148,7 @@ def _load_sessions(path: Path) -> dict[str, Session]:
             device_class=str(row.get("device_class") or "unknown"),
         )
     if not sessions:
-        raise ContractError(f"{path.name}: no sessions")
+        raise ContractError(t("schema.empty", file=path.name))
     return sessions
 
 
@@ -223,9 +230,8 @@ def load_dataset(sessions_path: str | Path, fingerprints_path: str | Path,
             leaked = FORBIDDEN_DATA_FIELDS & set(row.get("data") or {})
             if leaked:
                 # Do not echo the value: it may be something a person typed.
-                raise ContractError(
-                    f"{Path(events_path).name}:{number}: data has forbidden field(s) "
-                    f"{sorted(leaked)}; only key_class may describe a key")
+                raise ContractError(t("schema.forbidden", file=Path(events_path).name, line=number,
+                                      fields=t("list").join(sorted(leaked))))
             if row.get("session_id") not in sessions:
                 problem = "unknown_session"
         if problem:
@@ -247,4 +253,9 @@ def load_dataset(sessions_path: str | Path, fingerprints_path: str | Path,
         "sessions_without_events": sum(not s.events for s in items),
         "sessions_without_fingerprints": sum(not s.fingerprints for s in items),
     }
+    languages = sorted({lang for s in items for lang in (s.lang, s.consent_lang) if lang in ("en", "zh")})
+    if languages:
+        quality["visit_languages"] = languages
+        if any(s.lang_changed for s in items):
+            quality["visit_lang_changed"] = True
     return Dataset(items, quality)

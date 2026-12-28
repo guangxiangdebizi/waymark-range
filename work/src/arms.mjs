@@ -1,10 +1,11 @@
+import { locale, T } from './i18n.mjs';
 import { mkdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { Agent, merge, Waymark } from './waymark.mjs';
 
 const chrome = process.env.ARENA_CHROME;
-const engine = chrome ? 'ARENA_CHROME' : 'installed Chrome';
+const engine = chrome ? 'ARENA_CHROME' : T.engine;
 
 /** What a person sets up before such work: the folder files may be uploaded from, and a phone beside the computer. */
 const setup = (files, headed) => ({ browser: { headless: !headed, ...(chrome ? { engine: 'chromium', executablePath: chrome } : {}) }, uploads: { allowedRoots: [files] }, profiles: { phone: { cookies: { anonymous: true }, device: { form: 'phone', model: 'Pixel 7', orientation: 'portrait' } } } });
@@ -28,14 +29,14 @@ const waymark = (title, query = '') => ({
  * Without a model, each scenario brings the steps for an arm, written as a good user of that tool would. A scenario without a part for an arm is not run by it.
  */
 export const ARMS = {
-  waymark: waymark('Waymark, as it comes'),
+  waymark: waymark(T.waymark),
   /** The connection asks for quick input: no human pauses, for jobs where nobody minds. */
-  'waymark-fast': waymark('Waymark, fast pace', '?pace=fast'),
+  'waymark-fast': waymark(T.fast, '?pace=fast'),
   playwright: {
-    title: 'Playwright alone (control)', part: 'playwright',
+    title: T.control, part: 'playwright',
     async start({ headed }) { const { chromium, devices } = createRequire(new URL('../../arena/package.json', import.meta.url))('playwright-core'); this.phone = devices['Pixel 7']; this.browser = await chromium.launch({ ...(chrome ? { executablePath: chrome } : { channel: 'chrome' }), headless: !headed }); return { version: this.browser.version(), engine }; },
     async solve(scenario, run) {
-      const contexts = [], context = async (set = {}) => { const { phone = false, ...more } = set, one = await this.browser.newContext({ acceptDownloads: true, ...(phone ? this.phone : {}), ...more }); contexts.push(one); return one; };
+      const contexts = [], context = async (set = {}) => { const { phone = false, ...more } = set, one = await this.browser.newContext({ acceptDownloads: true, locale, ...(phone ? this.phone : {}), ...more }); contexts.push(one); return one; };
       try { const first = await context({ phone: scenario.phone }); return await scenario.playwright({ ...run, browser: this.browser, newContext: context, context: first, page: await first.newPage() }); } finally { for (const one of contexts) await one.close().catch(() => {}); }
     },
     async stop() { await this.browser?.close(); },

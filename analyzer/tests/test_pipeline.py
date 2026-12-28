@@ -6,6 +6,7 @@ import numpy as np
 import pytest
 
 import synthetic
+from range_analyzer.i18n import t
 from range_analyzer import cli
 from range_analyzer.analysis import Settings, feature_table, jsonable, run
 from range_analyzer.report import cell, render
@@ -28,8 +29,8 @@ def result(paths):
 
 def test_synthetic_data_can_never_be_conclusive(result):
     assert result["synthetic"] and not result["conclusive"]
-    assert "输入含合成会话" in result["blockers"]
-    assert "合成数据" in render(result).split("##")[0]
+    assert t("block.synthetic") in result["blockers"]
+    assert t("study.synthetic") in render(result).split("##")[0]
 
 
 def test_result_is_strict_json_and_reproducible(result, paths):
@@ -75,7 +76,7 @@ def test_unbalanced_experiment_is_blocked(paths):
     for session in data.sessions:
         session.device_class = "phone" if session.is_agent else "desktop"
     result = run(data, SignalMap(), settings=FAST)
-    assert any("元数据" in b for b in result["blockers"])
+    assert t("block.metadata", auc=result["controls"]["confound"]["auc"]) in result["blockers"]
 
 
 def test_people_in_waymark_stay_out_of_the_human_baseline(paths):
@@ -92,7 +93,7 @@ def test_people_in_waymark_stay_out_of_the_human_baseline(paths):
     assert result["data"]["human_sessions"] == 12 and entry["sessions"] == 12
     assert entry["auc_vs_human"]["fingerprint"] > 0.9
     assert 0.2 < entry["auc_vs_human"]["behavior"] < 0.8
-    assert "真人使用其他浏览器" in render(result)
+    assert t("study.crossover") in render(result)
 
 
 def test_cli_writes_both_files_and_reports_bad_input(paths, tmp_path, capsys):
@@ -104,7 +105,7 @@ def test_cli_writes_both_files_and_reports_bad_input(paths, tmp_path, capsys):
     json.loads((tmp_path / "out" / "result.json").read_text(encoding="utf-8"))
     args[1] = str(tmp_path / "missing.jsonl")
     assert cli.main([*args, "--out", str(tmp_path / "x")]) == 2
-    assert "error:" in capsys.readouterr().err
+    assert t("error", message="").strip() in capsys.readouterr().err
 
 
 def test_report_escapes_untrusted_text():

@@ -1,6 +1,8 @@
+[Chinese edition](README.zh-CN.md)
+
 # Offline analyzer
 
-Use Python 3.11. Work in `analyzer/` with the environment from the [local walkthrough](../README.md) activated. The [arena](../arena/README.md) exports `sessions.jsonl`, `fingerprints.jsonl`, `events.jsonl` and supplemental data in `extra/`. Reports are in Chinese. Run `python -m pip install -r requirements.txt` and `python -m pytest -q tests` for setup and tests. Fixtures are synthetic.
+Use Python 3.11. Work in `analyzer/` with the environment from the [local walkthrough](../README.md) activated. The [arena](../arena/README.md) exports `sessions.jsonl`, `fingerprints.jsonl`, `events.jsonl` and supplemental data in `extra/`. Reports default to English. Set `RANGE_LANG=zh` for Chinese or `RANGE_LANG=en` for English. Other values stop the command. At the repository root, `python loop.py --lang zh --run r_demo --arms arms/pair.json --report-only` selects Chinese for an existing export. On a new run, `--lang` also sets the language for the arena and visit links. The report lists recorded visit languages and warns when they differ. Older exports without a language field remain readable. Run `python -m pip install -r requirements.txt` and `python -m pytest -q tests` for setup and tests. Fixtures are synthetic.
 
 ## Compare one round
 
@@ -48,7 +50,7 @@ For imitation work always request `for_generating=True`. It filters out people w
 
 ## Published methods
 
-[Coverage notes](docs/04-对照已发表的方法.md) describe an optional comparison with separately supplied code. Review the [licence notice](../NOTICE.md) first. Only run code you trust and have permission to use. The following commands execute local JavaScript and Python from `FP_AGENT_DIR`. Set it to an authorized checkout. Use an empty output directory.
+[Coverage notes](docs/04-published-methods.md) describe an optional comparison with separately supplied code. Review the [licence notice](../NOTICE.md) first. Only run code you trust and have permission to use. The following commands execute local JavaScript and Python from `FP_AGENT_DIR`. Set it to an authorized checkout. Use an empty output directory.
 
 ```bash
 node ../arena/tools/published.mjs --code "$FP_AGENT_DIR" --out ../out/comparison
@@ -58,4 +60,4 @@ python -m range_analyzer published ../out/comparison/export \
 
 ## Design notes
 
-The Chinese notes have English summaries. [Research](docs/01-调研.md) reviews published signals and datasets. [Experiment design](docs/02-对抗闭环设计.md) separates engineering fixes from proposed modeling work. [Study protocol](docs/03-实验协议.md) covers control groups, independence and outcome measures. Proposed experiments are separate from the commands above.
+[Research](docs/01-research.md) reviews published signals and datasets. [Experiment design](docs/02-experiment-design.md) separates engineering fixes from proposed modeling work. [Study protocol](docs/03-study-protocol.md) covers control groups, independence and outcome measures. Proposed experiments are separate from the commands above.

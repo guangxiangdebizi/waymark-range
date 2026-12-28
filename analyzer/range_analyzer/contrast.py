@@ -19,12 +19,16 @@ from typing import Any, Iterable
 
 import numpy as np
 
+from .i18n import t
+
 # With 5 visits a side, "always" and "never" have Wilson intervals well apart (57%-100% and 0%-43%) and the exact test
 # gives p = 0.008. With 3 they overlap; with 4 they miss each other by two points and p is 0.03, too weak for a report
 # that looks at hundreds of readings.
 MIN_VISITS = 5
-MISSING = "（没有这一项）"
-GROUP, LIST = "（一组值）", "（列表）"
+# Tags outside the space of canonical JSON values. Only format them for display.
+MISSING, GROUP, LIST = "\0missing", "\0group", "\0list"
+OVERALL_ORDER = "\0overall"
+TRUNCATED, ERROR = "\0truncated", "\0error"
 MAX_DEPTH = 5
 # Beyond this the pairs of a list cost more than they tell; membership is still compared.
 MAX_ORDERED = 120
@@ -120,9 +124,11 @@ class Reading:
 
     def _walk(self, path: str, value: Any, depth: int) -> None:
         if isinstance(value, dict) and value.get("truncated") is True and "sha256" in value:
-            value = f"（内容太长，只留校验值）{value['sha256'][:16]}"
+            self.values[path].add(TRUNCATED + value["sha256"][:16])
+            return
         if isinstance(value, dict) and set(value) == {"error", "message"}:
-            value = f"（读取出错）{value['error']}: {value['message']}"
+            self.values[path].add(ERROR + canonical([value["error"], value["message"]]))
+            return
         if isinstance(value, dict) and depth < MAX_DEPTH:
             # The shape itself is a value, so "an object" against "an error" is one difference, not one per field.
             self.values[path].add(GROUP)
@@ -185,8 +191,8 @@ class Difference:
     n: int
     control_k: int       # visits of the control that show the same thing
     control_n: int
-    control_value: str
-    arm_value: str
+    control: Observation
+    arm: Observation
     status: str = "stable"   # stable | few | unstable | one_sided | close
     subject: str = ""        # the header, list item or event type it is about
     group: str = "leak"      # leak | device | ambient | version | engine
@@ -195,17 +201,54 @@ class Difference:
     def full_name(self) -> str:
         return f"{self.name}.{self.path}" if self.path else self.name
 
+    @property
+    def control_value(self) -> str:
+        return self.control.text
+
+    @property
+    def arm_value(self) -> str:
+        return self.arm.text
+
     def as_dict(self) -> dict[str, Any]:
-        return {**self.__dict__, "interval": wilson(self.k, self.n),
+        return {"name": self.name, "path": self.path, "context": self.context, "where": self.where,
+                "source": self.source, "kind": self.kind, "k": self.k, "n": self.n,
+                "control_k": self.control_k, "control_n": self.control_n,
+                "control_value": self.control_value, "arm_value": self.arm_value, "status": self.status,
+                "subject": t("contrast.overall") if self.subject == OVERALL_ORDER else self.subject,
+                "group": self.group, "interval": wilson(self.k, self.n),
                 "control_interval": wilson(self.control_k, self.control_n)}
 
 
-def _show(values: Iterable[str], limit: int = 160) -> str:
+@dataclass(frozen=True)
+class Observation:
+    raw: str
+    text: str
+
+
+def _display(value: str) -> str:
+    if value in (MISSING, GROUP, LIST):
+        return t("contrast." + value[1:])
+    if value.startswith(TRUNCATED):
+        return canonical(t("contrast.truncated", digest=value[len(TRUNCATED):]))
+    if value.startswith(ERROR):
+        error, message = json.loads(value[len(ERROR):])
+        return canonical(t("contrast.error", error=error, message=message))
+    return value
+
+
+def _show(values: Iterable[str], limit: int = 160) -> Observation:
     items = sorted(values)
-    if not items:
-        return MISSING
-    text = items[0] if len(items) == 1 else f"{items[0]}（另有 {len(items) - 1} 种）"
-    return text if len(text) <= limit else text[:limit] + "…"
+    raw = items[0] if items else MISSING
+    text = _display(raw)
+    if len(items) > 1:
+        text = t("contrast.more", value=text, count=len(items) - 1)
+        raw += f"\0+{len(items) - 1}"  # one value and the same value among others are two observations
+    return Observation(raw, text if len(text) <= limit else text[:limit] + "…")
+
+
+def _range_value(values: list[float]) -> Observation:
+    median = float(np.median(values))
+    return Observation(str(median), t("contrast.range", median=median, low=min(values), high=max(values)))
 
 
 def _status(n_control: int, n_arm: int, minimum: int) -> str:
@@ -294,16 +337,18 @@ def _orders(lists: list[list[str]]) -> set[tuple[str, str]]:
     return out
 
 
-def _place(name: str, lists: list[list[str]], against: set[tuple[str, str]] | None = None) -> str:
+def _place(name: str, lists: list[list[str]], against: set[tuple[str, str]] | None = None) -> Observation:
     """'nth of m, after x' for a list that has the name, one with a swapped pair if there is one."""
     having = [names for names in lists if name in names]
     if against is not None:
         having = [names for names in having if _orders([names]) & against] or having
     if not having:
-        return MISSING
+        return Observation(MISSING, _display(MISSING))
     names = Counter(map(tuple, having)).most_common(1)[0][0]
     at = names.index(name)
-    return f"第 {at + 1} 位（共 {len(names)} 项），" + (f"在 {names[at - 1]} 后面" if at else "排在最前")
+    text = t("contrast.position", at=at + 1, total=len(names))
+    text += t("contrast.after", previous=names[at - 1]) if at else t("contrast.first")
+    return Observation(str(at + 1), text)
 
 
 class Comparison:
@@ -325,8 +370,12 @@ class Comparison:
                 if len(self.differences) == before:
                     self._quiet(key, c, a)
 
-    def _add(self, key: Key, path: str, kind: str, k: int, n: int, kc: int, nc: int, vc: str, va: str,
+    def _add(self, key: Key, path: str, kind: str, k: int, n: int, kc: int, nc: int, vc: str | Observation, va: str | Observation,
              status: str, subject: str = "") -> None:
+        if isinstance(vc, str):
+            vc = Observation(vc, _display(vc))
+        if isinstance(va, str):
+            va = Observation(va, _display(va))
         self.differences.append(Difference(key[1], path, key[2], key[3], key[0], kind, k, n, kc, nc, vc, va, status,
                                            subject))
 
@@ -338,8 +387,9 @@ class Comparison:
             stable = len(present) == (n_control if c else n_arm)
             if not stable and fisher(len(c), n_control, len(a), n_arm) >= 0.05:
                 return
+            absent = Observation("never", t("contrast.never"))
             self._add(key, "", "value", len(a) if a else n_arm, n_arm, len(c) if a else n_control - len(c), n_control,
-                      value if c else "没有发生", value if a else "没有发生",
+                      value if c else absent, value if a else absent,
                       _status(n_control, n_arm, self.minimum) if stable else "unstable")
             return
         if name.startswith("headers.") and name != "headers.order":
@@ -380,7 +430,7 @@ class Comparison:
                 closed.append(path)
             else:
                 self._add(key, path, "value", found["arm_k"], na, found["control_k"], nc, _show(set().union(*left)),
-                          _show(set().union(*right)), "unstable" if few == "stable" else "few", found["atom"][:80])
+                          _show(set().union(*right)), "unstable" if few == "stable" else "few", _display(found["atom"])[:80])
         for path in sorted(set().union(*(r.members for r in c)) & set().union(*(r.members for r in a))):
             if not any(p == path or p == "" for p in closed):
                 self._list(key, path, [r for r in c if path in r.members], [r for r in a if path in r.members])
@@ -392,7 +442,7 @@ class Comparison:
             return
         above = bool(np.median(a) > np.median(c))
         self._add(key, path, "range", beyond(a, found["threshold"], above), len(a), beyond(c, found["threshold"], above), len(c),
-                  f"{np.median(c):.4g}（{min(c):.4g} 到 {max(c):.4g}）", f"{np.median(a):.4g}（{min(a):.4g} 到 {max(a):.4g}）",
+                  _range_value(c), _range_value(a),
                   few if few == "few" else "unstable" if not whole else few if found["clear"] else "close")
 
     def _list(self, key: Key, path: str, c: list[Reading], a: list[Reading]) -> None:
@@ -434,7 +484,9 @@ class Comparison:
             fixed_c = {tuple(n) for n in lists_c}
             if len(fixed_a) == 1 and len(c) > 1 and all(len({tuple(n) for n in r.lists[path]} - fixed_a) for r in c) \
                     and len(fixed_c) >= max(2, len(c) - 1) and len(a) > 1:
-                self._add(key, path, "order", len(a), len(a), 0, len(c), "每次顺序都不同", "每次顺序都一样", few, "（整体顺序）")
+                self._add(key, path, "order", len(a), len(a), 0, len(c),
+                          Observation("varies", t("contrast.varies")), Observation("fixed", t("contrast.fixed")),
+                          few, OVERALL_ORDER)
 
     def _quiet(self, key: Key, c: list[Reading], a: list[Reading]) -> None:
         """No difference found: is the reading steady, or does it change every time?"""
@@ -461,8 +513,8 @@ def classify(differences: list[Difference], expected_parts: set[str], versions_d
             d.group = "device"
         elif AMBIENT.search(name):
             d.group = "ambient"
-        elif VERSIONED.search(d.name) and d.kind == "value" and MISSING not in (d.control_value, d.arm_value) \
-                and without_version(d.control_value) == without_version(d.arm_value):
+        elif VERSIONED.search(d.name) and d.kind == "value" and MISSING not in (d.control.raw, d.arm.raw) \
+                and without_version(d.control.raw) == without_version(d.arm.raw):
             d.group = "version"
         elif versions_differ and (ENGINE.match(name) or (VERSIONED.search(d.name) and d.kind == "order")):
             d.group = "engine"
@@ -472,8 +524,8 @@ def classify(differences: list[Difference], expected_parts: set[str], versions_d
         if d.kind == "member" and VERSIONED.search(d.name) and d.group == "leak":
             lists[(d.name, d.path, d.context, d.where)].append(d)
     for items in lists.values():
-        gone = Counter(without_version(d.subject) for d in items if d.arm_value == MISSING)
-        new = Counter(without_version(d.subject) for d in items if d.control_value == MISSING)
+        gone = Counter(without_version(d.subject) for d in items if d.arm.raw == MISSING)
+        new = Counter(without_version(d.subject) for d in items if d.control.raw == MISSING)
         for d in items:
             if gone[without_version(d.subject)] and new[without_version(d.subject)]:
                 d.group = "version"

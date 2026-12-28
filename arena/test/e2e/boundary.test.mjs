@@ -1,3 +1,4 @@
+import { texts, defaultLang, format } from '../../i18n/index.mjs';
 // The boundary of CONTRACT.md: nothing without an invite and consent, and withdrawal really deletes.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -7,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Mouse, enter, launch, runAll, sleep, startArena } from './helpers.mjs';
 
+const d = texts[defaultLang];
 let arena, browser;
 before(async () => { arena = await startArena(); browser = await launch(); });
 after(async () => { await browser?.close(); await arena?.stop(); });
@@ -31,7 +33,7 @@ test('an invite alone is not enough: consent comes first', async () => {
   const { url } = arena.invite('--type', 'human'), before = snapshot(), page = await (await context()).newPage(), asked = [];
   page.on('request', r => asked.push(new URL(r.url()).pathname));
   await page.goto(url); await page.mouse.move(80, 80); await page.mouse.move(300, 300); await page.keyboard.press('Tab');
-  assert.match(await page.locator('main').textContent(), /会记录什么/);
+  assert.equal(await page.locator('h1').textContent(), d.before);
   await page.click('#consent-go'); await sleep(300); // the box is not ticked: the browser does not send the form
   assert.match(page.url(), /\/i\//);
   const token = url.split('/i/')[1];
@@ -47,7 +49,7 @@ test('expired, used-up and foreign requests are turned away; pages ask not to be
   const [a, b] = await Promise.all([call('POST', '/consent', { headers: form, body }), call('POST', '/consent', { headers: form, body })]);
   assert.equal([a, b].filter(r => r.headers['set-cookie']).length, 1, 'two clicks at once make one session');
   assert.match([a, b].find(r => r.headers['set-cookie']).headers['set-cookie'][0], /HttpOnly; Secure; SameSite=Lax/);
-  assert.match((await call('GET', `/i/${token}`)).text, /已经用过了/);
+  assert.ok((await call('GET', `/i/${token}`)).text.includes(d.used));
   arena.cli('revoke', '--invite', invite_id);
   assert.equal((await call('GET', `/i/${token}`)).status, 404);
   const home = await call('GET', '/'); assert.match(home.headers['x-robots-tag'], /noindex/); assert.match(home.text, /name="robots" content="noindex/); assert.match((await call('GET', '/robots.txt')).text, /Disallow: \//);
@@ -66,7 +68,7 @@ test('withdrawal in the browser deletes the data, the exports and the link, and 
   assert.ok(readFileSync(join(out, 'events.jsonl'), 'utf8').includes(id));
   const cookie = (await ctx.cookies()).map(c => `${c.name}=${c.value}`).join('; '), leaving = await ctx.newPage();
   await leaving.goto(`${arena.origin}/withdraw`); await leaving.check('#sure'); await leaving.click('#withdraw-go');
-  assert.match(await leaving.locator('#withdrawn').textContent(), /删除了 1 次会话/);
+  assert.equal(await leaving.locator('#withdrawn').textContent(), format(d.deleted, { n: 1 }) + d.invalid + d.thank);
   // The first tab is still open and goes on sending.
   await page.mouse.move(100, 100); await page.mouse.move(400, 300); await sleep(1500);
   const late = JSON.stringify({ page_load: '11111111', page: '/x', batch: 1, events: [{ seq: 1, t_ms: 1, type: 'click', trusted: true, data: {} }] });
@@ -95,10 +97,10 @@ test('the operator can delete a participant while the server runs, and the link 
   const ctx = await context(), page = await ctx.newPage(); await enter(page, a.url);
   assert.throws(() => arena.cli('delete', '--participant', 'p_cli'), /--yes/);
   assert.equal(JSON.parse(arena.cli('delete', '--participant', 'p_cli', '--yes')).sessions, 1);
-  await page.goto(`${arena.origin}/start`); assert.match(await page.locator('h1').textContent(), /需要邀请链接/);
+  await page.goto(`${arena.origin}/start`); assert.equal(await page.locator('h1').textContent(), d.errors.required[0]);
   const page2 = await (await context()).newPage(); await enter(page2, b.url);
   const fresh = await (await context()).newPage(); await fresh.goto(b.url); await fresh.check('#sure'); await fresh.click('#withdraw-go'); // another browser, only the link
-  assert.match(await fresh.locator('#withdrawn').textContent(), /删除了 1 次会话/); assert.ok(!snapshot().includes('p_link'));
+  assert.equal(await fresh.locator('#withdrawn').textContent(), format(d.deleted, { n: 1 }) + d.invalid + d.thank); assert.ok(!snapshot().includes('p_link'));
 });
 
 test('a browser that keeps no cookies goes through the whole session by its address', async () => {
@@ -106,6 +108,7 @@ test('a browser that keeps no cookies goes through the whole session by its addr
   // Chrome's own setting "block all cookies", as some browsers inside apps have it.
   const dir = mkdtempSync(join(tmpdir(), 'arena-nocookies-')); mkdirSync(join(dir, 'Default'));
   writeFileSync(join(dir, 'Default', 'Preferences'), JSON.stringify({ profile: { default_content_setting_values: { cookies: 2 } } }));
+  await browser.close();
   const ctx = await launch({ persistent: dir }), page = ctx.pages()[0];
   try {
     await enter(page, url); assert.match(page.url(), /\/k\/s_[0-9a-f]{16}\.[\w-]{32}\/start$/); assert.deepEqual(await ctx.cookies(), []);
@@ -114,7 +117,7 @@ test('a browser that keeps no cookies goes through the whole session by its addr
     assert.ok(arena.rows(id, 'tasks')[0].ok); assert.ok(arena.rows(id, 'events').length > 50);
     const fp = arena.rows(id, 'fingerprints'); assert.ok(fp.some(r => r.realm === 'same-origin')); assert.ok(fp.length > 300, String(fp.length));
     assert.ok(!['fingerprints', 'events', 'events_ext', 'tasks'].some(n => JSON.stringify(arena.rows(id, n)).includes(key.split('.')[1])), 'the key of the session is not in its data');
-    await page.click('text=撤回'); await page.check('#sure'); await page.click('#withdraw-go'); await page.waitForSelector('h1:has-text("删除")');
+    await page.click('#nav-withdraw'); await page.check('#sure'); await page.click('#withdraw-go'); await page.waitForSelector('#withdrawn');
     assert.ok(!arena.sessions().includes(id));
   } finally { await ctx.close(); await sleep(500); rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 300 }); }
 });

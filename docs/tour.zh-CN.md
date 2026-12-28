@@ -4,6 +4,10 @@
 
 [English](tour.md) · [文档首页](README.zh-CN.md)
 
+站点默认是英文，图里是设置 `RANGE_LANG=zh` 后的中文界面。也可以只给一条邀请链接加上 `lang=zh`。
+
+站点默认是英文，图里是设置 `RANGE_LANG=zh` 后的中文界面。也可以只给一条邀请链接加上 `lang=zh`。
+
 - [进入站点](#进入站点) · [知情同意](#知情同意)
 - [电脑上的任务](#电脑上的任务) · [手机手势](#手机手势)
 - [我的数据](#我的数据) · [撤回](#撤回)
@@ -11,13 +15,13 @@
 
 ## 进入站点
 
-<img src="images/entry.png" width="680" alt="北礁测试站首页提醒访客，这里只对受邀的人开放">
+<img src="images/zh/entry.png" width="680" alt="北礁测试站首页提醒访客，这里只对受邀的人开放">
 
 第一次打开 **北礁测试站** 首页，会看到“这里只对受邀的人开放”。请打开私下收到的邀请链接。单独打开首页不会创建研究会话。
 
 ## 知情同意
 
-<img src="images/consent.png" width="720" alt="同意页写明共 6 个任务、预计 12 分钟、保留 90 天，下方两项都未勾选">
+<img src="images/zh/consent.png" width="720" alt="同意页写明共 6 个任务、预计 12 分钟、保留 90 天，下方两项都未勾选">
 
 先读一遍 [同意页](../arena/src/server/pages.mjs)。图中有 6 个任务，预计 12 分钟，数据保留 90 天。具体数字以自己的页面为准。站点研究浏览器自动化，包括训练检测模型。页面说明数据只保存在服务器上。
 
@@ -30,7 +34,7 @@
 <details>
 <summary>看懂任务列表，保存撤回链接</summary>
 
-<img src="images/lobby.png" width="700" alt="按顺序排列的六个任务，卡片分类标为下一个，顶部有我的数据和撤回入口">
+<img src="images/zh/lobby.png" width="700" alt="按顺序排列的六个任务，卡片分类标为下一个，顶部有我的数据和撤回入口">
 
 **下一个** 标出接下来要做的任务。图中先把五张卡片分到三个框里，再填表、读文章答题、拖滑块、购物，最后按型号和颜色搜索商品。[任务生成器](../arena/src/tasks/index.mjs) 会按种子安排顺序和内容。
 
@@ -42,20 +46,20 @@
 
 ### 照资料卡填表
 
-<img src="images/task-form.png" width="760" alt="登记表已填用户名，口令留空，右侧是虚构的资料卡">
+<img src="images/zh/task-form.png" width="760" alt="登记表已填用户名，口令留空，右侧是虚构的资料卡">
 
 图中已经填好 **用户名**，下一步输入右侧 **资料卡** 上的口令。移开焦点或按回车，等 [表单](../arena/public/tasks/form.js) 显示下一项。按提示填写所在城市、套餐、昵称和备注，确认后点 **提交登记表**。
 
 ### 拖动滑块
 
-<img src="images/task-slider.png" width="700" alt="三轮滑块任务的第一轮，绿色滑块在左侧，虚线目标框靠右">
+<img src="images/zh/task-slider.png" width="700" alt="三轮滑块任务的第一轮，绿色滑块在左侧，虚线目标框靠右">
 
 把绿色滑块拖到虚线框内再松手。没对准会回到起点。图中是三轮里的第一轮。[滑块页面](../arena/public/tasks/slider.js) 记录轮次、尝试次数和松手时的位置。即使任务显示完成，也可能有检查项没通过。
 
 <details>
 <summary>按要求购买商品</summary>
 
-<img src="images/task-shop.png" width="740" alt="模拟商店的商品网格上方展开了购买要求">
+<img src="images/zh/task-shop.png" width="740" alt="模拟商店的商品网格上方展开了购买要求">
 
 先看 **购买要求**。图中要买三个深绿色小号木托盘。在 **选购商品** 区域向下滚动找到木托盘。核对颜色 **深绿**、规格 **小号**、数量和虚构的收货地点，再提交 [订单](../arena/public/tasks/shop.js)。
 
@@ -63,7 +67,7 @@
 
 ## 手机手势
 
-<img src="images/phone.png" width="330" alt="手机页面要求找到水獭，当前卡片是企鹅，下方有就是这张按钮">
+<img src="images/zh/phone.png" width="330" alt="手机页面要求找到水獭，当前卡片是企鹅，下方有就是这张按钮">
 
 图中要找的是 **水獭**，当前显示的是 **企鹅**。
 
@@ -75,9 +79,9 @@
 
 ## 我的数据
 
-<img src="images/mydata.png" width="770" alt="我的数据页面列出 249 个不同的观测名，黄色标出了页面与工作线程之间的两处语言差异">
+<img src="images/zh/mydata.png" width="770" alt="我的数据页面列出 249 个不同的观测名，黄色标出了页面与工作线程之间的两处语言差异">
 
-从任务列表打开 **我的数据**。图中 [摘要](../arena/src/server/summary.mjs) 把 1,193 条读数归到 249 个不同的名称下。像 `headers.*` 这样的模式可对应多个名称。这里的核心操作事件为 0。原始数据另行计数，有 7 个执行环境、65 个数据块和 22 个事件。
+从任务列表打开 **我的数据**。图中 [摘要](../arena/src/server/summary.mjs) 把 1,195 条读数归到 249 个不同的名称下。像 `headers.*` 这样的模式可对应多个名称。这里的核心操作事件为 0。原始数据另行计数，有 7 个执行环境、65 个数据块和 22 个事件。
 
 展开 **浏览器自述**，比较两行黄色标记。
 
@@ -90,7 +94,7 @@
 
 ## 撤回
 
-<img src="images/withdraw.png" width="660" alt="撤回确认页有不可恢复的确认框和红色的删除我的数据按钮">
+<img src="images/zh/withdraw.png" width="660" alt="撤回确认页有不可恢复的确认框和红色的删除我的数据按钮">
 
 点 **撤回** 打开确认页。决定撤回时，勾选 **我确定要删除，删除后无法恢复**，再点 **删除我的数据**。只关掉标签页，数据仍会保留。
 
@@ -98,9 +102,9 @@
 
 ## 读一份报告
 
-操作者 [跑完一轮](architecture.zh-CN.md#一轮如何运行) 后打开 `report.md`。已有导出时，也可以 [单独比较一轮](../analyzer/README.md#compare-one-round)，得到 `leaks.md` 和 `leaks.json`。图里是 2026 年 12 月 27 日的一轮真实结果：Waymark 0.40.0 的四种配置和同一台电脑上的普通 Chrome，每组 7 次。原样公开，没有挑过。
+操作者 [跑完一轮](architecture.zh-CN.md#一轮如何运行) 后打开 `report.md`。已有导出时，也可以 [单独比较一轮](../analyzer/README.zh-CN.md#比较一轮)，得到 `leaks.md` 和 `leaks.json`。图里是 2026 年 12 月 27 日的一轮真实结果：Waymark 0.40.0 的四种配置和同一台电脑上的普通 Chrome，每组 7 次。原样公开，没有挑过。
 
-<img src="images/report.png" width="800" alt="四种配置与普通 Chrome 的对比报告，前三张卡片展示多出的名称、请求头顺序和原生函数变化">
+<img src="images/zh/report.png" width="800" alt="四种配置与普通 Chrome 的对比报告，前三张卡片展示多出的名称、请求头顺序和原生函数变化">
 
 1. **看“先说结论”。** 每组代表一种驱动配置。`waymark` 和 `waymark-away` 各有 10 项发现，其中 2 项与行为有关，另有 7 项待定。`window` 和 `window-away` 各有 42 项发现，其中 2 项与行为有关，另有 9 项待定。
 2. **横着读一张卡片。** 前三项分别是主页上多出的名称、`Accept-Language` 排在 `Accept-Encoding` 前面、原生函数被替换。两个 `window` 组每项都是 **7 次里 7 次**，脚本驱动的对照组 **普通 Chrome** 是 **7 次里 0 次**。下一项引擎细节在四个组里都出现了。
@@ -109,11 +113,11 @@
 
 ## 试试虚构网站
 
-<img src="images/work-site.png" width="780" alt="虚构创作者的页面，有 237 个作品，每行列出标题链接、播放量和日期">
+<img src="images/zh/work-site.png" width="780" alt="虚构创作者的页面，有 237 个作品，每行列出标题链接、播放量和日期">
 
 工作靶场核对智能体是否把事情做对。图中第三行的播放量显示为 **320.3万**，约 3,203,000 次。精确值写在 `.plays` 的 `title` 属性里。直接抄页面上取整后的数字可能丢失精度。
 
-按 [运行说明](../work/README.md#run) 配好 Playwright 对照后，在仓库根目录运行下面的命令，使用新的输出目录。
+按 [运行说明](../work/README.zh-CN.md#运行) 配好 Playwright 对照后，在仓库根目录运行下面的命令，使用新的输出目录。
 
 ```bash
 node work/run.mjs --arms playwright --only metadata/feed-pages --out out/work-demo
@@ -124,7 +128,7 @@ node work/run.mjs --arms playwright --only metadata/feed-pages --out out/work-de
 <details>
 <summary>如果任务会修改网站呢？</summary>
 
-<img src="images/work-studio.png" width="620" alt="虚构创作后台的登录页，账号和密码框为空">
+<img src="images/zh/work-studio.png" width="620" alt="虚构创作后台的登录页，账号和密码框为空">
 
 [草稿场景](../work/scenarios/ops/studio.mjs) 使用为本地站点生成的账号和密码。驱动登录后上传文件，再读回保存的草稿。判题程序还要检查作品是否仍未发布。
 

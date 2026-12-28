@@ -102,7 +102,7 @@ The opening comparison uses the **first scripted Chrome** in the arms file. The 
 | [Loop samples](../loop.py) | Target 20 groups per arm. Counts exported agent sessions and distinct human codes after trace filtering. Can include partial visits. Check machine counts too. |
 | [Round comparison](../analyzer/range_analyzer/round.py) | Minimum five usable visits per side for a reading. `--min-visits` can raise it. Human groups are listed separately in the usual Chrome comparison. |
 
-One visit checks the pipeline. Twenty visits on one machine still describe one machine. Use [independent groups](../analyzer/docs/03-实验协议.md) for a labeled study. To change builds while holding tasks fixed, reuse the seed in separate datasets. For the loop, use the same run ID with fresh `ARENA_DATA` and `RANGE_OUT` and restart the site.
+One visit checks the pipeline. Twenty visits on one machine still describe one machine. Use [independent groups](../analyzer/docs/03-study-protocol.md) for a labeled study. To change builds while holding tasks fixed, reuse the seed in separate datasets. For the loop, use the same run ID with fresh `ARENA_DATA` and `RANGE_OUT` and restart the site.
 
 </details>
 
@@ -166,7 +166,7 @@ The first column links to the folder. The next names the main files.
 | [arena/tools](../arena/tools/) | `drive-chrome.mjs` and `drive-waymark.mjs` operate the site | [Pair](../README.md#run-a-round-against-waymark) | [Browser checks](../arena/test/e2e/) |
 | [analyzer/range_analyzer](../analyzer/range_analyzer/) | `round.py` and `contrast.py` compare visits. `analysis.py` evaluates studies. `learn.py` prepares data | [Analyzer](../analyzer/README.md) | [Round](../analyzer/tests/test_round.py) · [Pipeline](../analyzer/tests/test_pipeline.py) · [Learn](../analyzer/tests/test_learn.py) |
 | [work/src](../work/src/) | `arms.mjs` runs drivers. `server.mjs` hosts sites. `faults.mjs` simulates failures | [Run](../work/README.md) | [Core](../work/test/core.test.mjs) |
-| [work/sites](../work/sites/) and [scenarios](../work/scenarios/) | `feed.mjs` builds the example site and its namesake scenario defines the judge | [Contract](../work/DESIGN.md#contract) | [Judges](../work/test/judges.test.mjs) |
+| [work/sites](../work/sites/) and [scenarios](../work/scenarios/) | `feed.mjs` builds the example site and its namesake scenario defines the judge | [Contract](../work/DESIGN.md#interfaces) | [Judges](../work/test/judges.test.mjs) |
 
 ## Storage and retention
 

@@ -28,7 +28,8 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE / "analyzer"))
 sys.dont_write_bytecode = True
-from range_analyzer import behavior, fingerprint, rules  # noqa: E402
+from range_analyzer.i18n import Parser, error_text, language, t, visit_note  # noqa: E402
+from range_analyzer import behavior, fingerprint  # noqa: E402
 from range_analyzer import round as plain_round  # noqa: E402
 from range_analyzer.schema import ContractError, load_dataset  # noqa: E402
 from range_analyzer.signals import SignalMap  # noqa: E402
@@ -69,16 +70,16 @@ def resolve(raw: list[dict]) -> list[dict]:
     for a in raw:
         name = a.get("name")
         if not name or not re.fullmatch(r"[\w-]{1,40}", name) or name in done:
-            raise SystemExit(f"arm {name!r}: every arm needs a name of its own (letters, digits, - and _)")
+            raise SystemExit(t("arm.name", name=name))
         if "from" in a:
             if a["from"] not in done:
-                raise SystemExit(f"arm {name}: \"from\" must name an arm above it")
+                raise SystemExit(t("arm.from", name=name))
             change = a.get("change")
             if not isinstance(change, dict) or len(change) != 1:
-                raise SystemExit(f"arm {name}: \"change\" must hold exactly one setting, or nobody can say what made the difference")
+                raise SystemExit(t("arm.change", name=name))
             more = sorted(set(a) - {"name", "from", "change", "control"})
             if more:
-                raise SystemExit(f"arm {name}: besides its one change it also sets {', '.join(more)}")
+                raise SystemExit(t("arm.extra", name=name, more=t("list").join(more)))
             arm = json.loads(json.dumps(done[a["from"]]))
             (key, value), = change.items()
             arm.update(name=name, base=a["from"], changed=key, control=a.get("control"))
@@ -89,7 +90,7 @@ def resolve(raw: list[dict]) -> list[dict]:
             elif key in ("device", "entry", "start", "proxy_env"):
                 arm[key] = value
             else:
-                raise SystemExit(f"arm {name}: cannot change {key!r}; use profile.*, waymark.*, device, entry, start or proxy_env")
+                raise SystemExit(t("arm.invalid", name=name, setting=key))
             # A label for the analysis. The address of a proxy is no label, only that there is one.
             arm["config"][key.split(".", 1)[-1]] = True if key == "proxy_env" else value == "on" if key == "profile.persona" and value in ("on", "off") else value
             if key == "proxy_env":
@@ -100,30 +101,30 @@ def resolve(raw: list[dict]) -> list[dict]:
             if arm["proxy_env"]:
                 arm["config"].setdefault("proxy", True)
         if arm["tool"] not in ("plain-chrome-cdp", "waymark", "person"):
-            raise SystemExit(f"arm {name}: tool must be plain-chrome-cdp, waymark or person")
+            raise SystemExit(t("arm.tool", name=name))
         if arm["tool"] != "waymark" and (arm["settings"] or arm["waymark"]):
-            raise SystemExit(f"arm {name}: profile.* and waymark.* are settings of Waymark")
+            raise SystemExit(t("arm.settings", name=name))
         if arm["start"] not in STARTS or (arm["tool"] != "waymark" and arm["start"] != "server"):
-            raise SystemExit(f"arm {name}: start is a way of starting Waymark: {', '.join(STARTS)}")
+            raise SystemExit(t("arm.start", name=name, modes=t("list").join(STARTS)))
         if arm["device"] not in ("desktop", "phone"):
-            raise SystemExit(f"arm {name}: device must be desktop or phone")
+            raise SystemExit(t("arm.device", name=name))
         if arm["device"] == "phone" and arm["tool"] != "plain-chrome-cdp":
-            raise SystemExit(f"arm {name}: only the script-driven Chrome can take the form of a phone; Waymark has no touch, and a person opens the link on a real one")
+            raise SystemExit(t("arm.phone", name=name))
         if arm["proxy_env"] and (arm["tool"] == "person" or "proxy" in arm["settings"]):
-            raise SystemExit(f"arm {name}: proxy_env does not go with a person or with a proxy in the settings")
+            raise SystemExit(t("arm.proxy", name=name))
         done[name] = arm
     arms = list(done.values())
     first = next((a["name"] for a in arms if a["tool"] == "plain-chrome-cdp"), None)
     for a in arms:
         same = [c["name"] for c in arms if c["tool"] == "plain-chrome-cdp" and c["device"] == a["device"] and c["proxy_env"] == a["proxy_env"] and c["entry"] == a["entry"]]
         if a["control"] and a["control"] not in done:
-            raise SystemExit(f"arm {a['name']}: there is no arm {a['control']!r} to compare with")
+            raise SystemExit(t("arm.control", name=a["name"], control=a["control"]))
         # An arm that is the script-driven Chrome with one change is compared with what it was made from.
         if a["name"] == first and not a["control"]:
             continue
         a["control"] = a["control"] or (a["base"] if a["tool"] == "plain-chrome-cdp" else None) or next((n for n in same if n != a["name"]), None) or next((c["name"] for c in arms if c["tool"] == "plain-chrome-cdp" and c is not a), None)
     if not first:
-        raise SystemExit("a round needs an ordinary Chrome moved by a script (tool plain-chrome-cdp) to compare with")
+        raise SystemExit(t("arm.required"))
     return arms
 
 
@@ -137,14 +138,14 @@ class Secrets:
     def proxy(self, variable: str) -> str:
         address = os.environ.get(variable, "").strip()
         if not address:
-            raise SystemExit(f"the environment variable {variable} is empty; it must hold the proxy address")
+            raise SystemExit(t("proxy.empty", variable=variable))
         try:
             u = urllib.parse.urlsplit(address)
             good = u.scheme in ("http", "https", "socks5") and u.hostname and u.port and u.path in ("", "/") and not u.query
         except ValueError:
             good = False
         if not good:
-            raise SystemExit(f"{variable} must look like http://host:port, http://user:password@host:port or socks5://host:port")
+            raise SystemExit(t("proxy.invalid", variable=variable))
         self.words |= {w for w in (address, u.netloc, f"{u.hostname}:{u.port}", u.hostname, u.username, u.password, u.password and urllib.parse.unquote(u.password)) if w and len(w) > 3}
         return address
 
@@ -160,21 +161,22 @@ SECRETS = Secrets()
 # ---- the arena on the server ----
 def server(*args: str, binary=False):
     if LOCAL:
-        r = subprocess.run(args, capture_output=True, stdin=subprocess.DEVNULL, timeout=120, cwd=ARENA)
+        r = subprocess.run(args, env=dict(os.environ, RANGE_LANG=language()), capture_output=True, stdin=subprocess.DEVNULL, timeout=120, cwd=ARENA)
     else:
         if not HOST or HOST.startswith("-"):
-            raise SystemExit("set RANGE_HOST to the SSH destination for RANGE_LOCAL=0")
+            raise SystemExit(t("server.host"))
         r = subprocess.run([os.getenv("RANGE_SSH", "ssh"), "-o", "BatchMode=yes", "--", HOST, shlex.join(args)],
                            capture_output=True, stdin=subprocess.DEVNULL, timeout=120)
     if r.returncode:
-        raise SystemExit(f"{args[:4]}: {r.stderr.decode('utf-8', 'replace')[-400:]}")
+        details = SECRETS.hide(r.stderr.decode("utf-8", "replace"))[-400:]
+        raise SystemExit(t("loop.server", code=r.returncode) + " " + details)
     return r.stdout if binary else r.stdout.decode("utf-8")
 
 
 def arena(*args: str) -> str:
     if LOCAL:
         return server(NODE, "bin/arena.mjs", *args)
-    return server(os.getenv("RANGE_REMOTE_CLI", "arena"), *args)
+    return server("env", "RANGE_LANG=" + language(), os.getenv("RANGE_REMOTE_CLI", "arena"), *args)
 
 
 def merge(a: dict, b: dict) -> dict:
@@ -188,7 +190,7 @@ def test_pin() -> str | None:
     data = ARENA / os.getenv("ARENA_DATA", "data")
     cert = ARENA / os.getenv("ARENA_TLS_CERT", str(data / "tls" / "cert.pem"))
     if not cert.is_file():
-        raise SystemExit(f"missing {cert}, run the arena cert command first")
+        raise SystemExit(t("server.cert", cert=cert))
     js = """const c = require('node:crypto'), cert = new c.X509Certificate(require('node:fs').readFileSync(process.argv[1]));
             console.log(c.createHash('sha256').update(cert.publicKey.export({type:'spki',format:'der'})).digest('base64'))"""
     return subprocess.check_output([NODE, "-e", js, str(cert)], text=True).strip()
@@ -200,7 +202,7 @@ def browser_settings(folder: Path) -> dict:
     pin = test_pin()
     if pin:
         if WINDOWS or not executable:
-            raise SystemExit("local Waymark with ARENA_TEST_CERT=1 requires a POSIX shell and ARENA_CHROME")
+            raise SystemExit(t("server.shell"))
         # Waymark accepts an executable path. Keep the test key out of the system trust store.
         wrapper = folder / "chrome"
         command = shlex.join([executable, f"--ignore-certificate-errors-spki-list={pin}"])
@@ -221,12 +223,12 @@ class Instance:
             if not ipaddress.IPv4Address(LOOPBACK).is_loopback:
                 raise ValueError
         except ValueError:
-            raise SystemExit("RANGE_LOOPBACK must be an IPv4 loopback address") from None
+            raise SystemExit(t("server.ip")) from None
         with socket.socket() as check:
             try:
                 check.bind((LOOPBACK, port))
             except OSError as error:
-                raise SystemExit(f"Waymark port {port} unavailable, choose --port: {error}") from error
+                raise SystemExit(t("server.port", port=port, error=error.errno)) from error
         shutil.rmtree(folder, ignore_errors=True)
         data.mkdir(parents=True, mode=0o700)
         config = merge({"settingsFile": str(data / "settings.json"), "server": {"host": LOOPBACK, "port": port},
@@ -254,7 +256,7 @@ class Instance:
                 if self.process.poll() is not None:
                     break
         self.close()
-        raise SystemExit(f"Waymark did not start, see {folder / 'server.log'}")
+        raise SystemExit(t("server.failed", log=folder / "server.log"))
 
     def close(self):
         if WINDOWS:
@@ -274,7 +276,7 @@ class Instance:
                     break
                 time.sleep(0.5)
             if self.folder.exists():
-                print(f"delete this folder by hand, it holds the address of a proxy: {self.folder}", flush=True)
+                print(t("server.delete", folder=self.folder), flush=True)
             else:
                 self.folder.mkdir()
                 (self.folder / "server.log").write_text(log, encoding="utf-8")
@@ -297,7 +299,7 @@ def play(arm: dict, url: str, instance: Instance | None) -> dict:
         r = subprocess.run([NODE, *script, "--url", url], cwd=ARENA, capture_output=True, timeout=600, env=env)
         ok, text = r.returncode == 0, (r.stderr or r.stdout).decode("utf-8", "replace")
     except subprocess.TimeoutExpired:
-        ok, text = False, "timeout"
+        ok, text = False, t("loop.timeout")
     out = {"arm": arm["name"], "ok": ok, "seconds": round(time.time() - started)}
     if not ok:
         out["error"] = SECRETS.hide(text)[-300:]
@@ -310,13 +312,13 @@ def person(arm: dict, invite: dict, folder: Path, minutes: int) -> dict:
     profile, started, ok = folder / "person" / str(int(time.time())), time.time(), False
     profile.mkdir(parents=True)
     browser = subprocess.Popen([CHROME or "google-chrome", f"--user-data-dir={profile}", "--no-first-run", "--no-default-browser-check", invite["url"]], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    print(f"请在刚打开的 Chrome 里把任务做完，照平时的习惯操作，不要打开开发者工具。最多等 {minutes} 分钟。", flush=True)
+    print(t("loop.person", count=minutes), flush=True)
     while time.time() - started < minutes * 60 and not ok:
         time.sleep(10)
         mine = [line.split("\t") for line in arena("list").splitlines() if line.startswith("session\t") and f"\t{invite['participant_id']}\t" in line]
-        ok = any(re.fullmatch(r"(\d+)/\1 tasks", row[-1]) for row in mine)
+        ok = any(re.search(r"(?<!\d)([1-9]\d*)/\1(?!\d)", row[-1]) for row in mine)
     browser.terminate()
-    out = {"arm": arm["name"], "ok": ok, "seconds": round(time.time() - started), **({} if ok else {"error": "nobody finished the tasks in time"})}
+    out = {"arm": arm["name"], "ok": ok, "seconds": round(time.time() - started), **({} if ok else {"error": t("loop.unfinished")})}
     print(out, flush=True)
     return out
 
@@ -328,15 +330,15 @@ def fetch(run: str, into: Path):
         return
     base = os.getenv("RANGE_REMOTE_EXPORTS", "")
     if not base.startswith("/"):
-        raise SystemExit("set RANGE_REMOTE_EXPORTS to an absolute directory on the SSH host")
+        raise SystemExit(t("server.exports"))
     remote = f"{base.rstrip('/')}/{run}"
     arena("export", "--run", run, "--out", remote)
     with tempfile.TemporaryFile() as archive:
         archive.write(server(os.getenv("RANGE_REMOTE_TAR", "tar"), "-C", remote, "-czf", "-", ".", binary=True))
         archive.seek(0)
-        with tarfile.open(fileobj=archive) as t:
+        with tarfile.open(fileobj=archive) as bundle:
             shutil.rmtree(into / "extra", ignore_errors=True)
-            t.extractall(into, filter="data")
+            bundle.extractall(into, filter="data")
 
 
 def arm_of(session) -> str:
@@ -351,17 +353,19 @@ def enough(sessions) -> dict:
     return {"groups": len({s["participant_id"] for s in clean}), "left_out": len(sessions) - len(clean), "computers": 0}
 
 
-def plain_opening(folder: Path, arms: list[dict]) -> str:
+def plain_opening(folder: Path, arms: list[dict], data=None) -> str:
     """The plain-language conclusion and its details, put in front of the technical tables."""
     control = next((a["name"] for a in arms if a["tool"] == "plain-chrome-cdp"), None)
     try:
-        text, _ = plain_round.compare(folder, control)
+        data = data or plain_round._load(folder)
+        text = plain_round.render(plain_round.analyse(data, control), folder.name)
     except ContractError as error:  # for example a round without the control arm; the tables still say what there is
-        text = f"# 大白话结论没有生成\n\n{error}\n"
+        note = "\n".join(visit_note(data.quality)) if data else ""
+        text = t("loop.failed", error=note + str(error))
     return text + "\n---\n\n"
 
 
-def compare(folder: Path, arms: list[dict]) -> tuple[str, dict, dict]:
+def compare(folder: Path, arms: list[dict], *, include_opening=False) -> tuple[str, dict, dict]:
     data = load_dataset(*(folder / f"{n}.jsonl" for n in ("sessions", "fingerprints", "events")))
     raw = {r["session_id"]: r for r in map(json.loads, filter(None, (folder / "sessions.jsonl").read_text("utf-8").split("\n")))}
     names = SignalMap()
@@ -387,7 +391,7 @@ def compare(folder: Path, arms: list[dict]) -> tuple[str, dict, dict]:
     first = next(a["name"] for a in arms if a["tool"] == "plain-chrome-cdp")
     order = [*(n for n in known if n in feats), *sorted(a for a in feats if a not in known)]
     if not order:
-        raise SystemExit("the export holds no sessions of this run")
+        raise SystemExit(t("loop.empty"))
     control = {n: (known[n]["control"] if n in known else first) for n in order}
     samples = {n: {**enough(rows[n]), "needed": NEEDED} for n in order}
     for n in samples:
@@ -399,35 +403,49 @@ def compare(folder: Path, arms: list[dict]) -> tuple[str, dict, dict]:
     short = [n for n in samples if samples[n]["missing"]]
     common = lambda n, k: next((v for v, _ in facts[n][k].most_common(1)), "–")
     people = [n for n in order if n.startswith("human") or (n in known and known[n]["tool"] == "person")]
-    lines = [f"# 靶场一轮：{folder.name}", "",
-             "对照是同一台电脑上由脚本操作的普通 Chrome。它自己带着自动化痕迹（`navigator.webdriver` 为真），所以和它没有差别不等于像真人。" + ("" if people else "这一轮还没有真人数据，不能说明像不像真人。"), "",
-             "## 样本够不够", "", f"每组至少 {NEEDED} 份才下结论。" + (f"**{'、'.join(short)} 还不够，下面涉及它们的差别只是线索。**" if short else "这一轮各组都够了。"), "",
-             "| 组 | 只改了什么 | 比的是 | 已有 | 还差 | 说明 |", "|---|---|---|---|---|---|"]
+    note = [] if include_opening else visit_note(data.quality)
+    lines = [t("loop.title", name=folder.name), "", *note,
+             t("loop.control") + ("" if people else t("loop.no_people")), "",
+             t("loop.samples"), "", t("loop.minimum", needed=NEEDED) + (t("loop.short", names=t("list").join(short)) if short else t("loop.enough")), "",
+             t("loop.sample_table"), "|---|---|---|---|---|---|"]
     for n in [*order, *absent]:
         a, k = known.get(n), samples[n]
-        what = "–" if not a or not a["changed"] else f"`{a['changed']}`（在 {a['base']} 上）"
-        note = "、".join(x for x in (f"{k['computers']} 台电脑" if k["computers"] else "", f"{k['left_out']} 次带自动化痕迹，不计" if k["left_out"] else "", "没有一次做完，原因见 plays.json" if n in absent else "") if x) or "–"
-        lines.append(f"| {n} | {what} | {control[n] or '–'} | {k['groups']} | {k['missing'] or '够了'} | {note} |")
-    lines += ["", "## 每组从哪里出去、用什么显卡", "", "| 组 | 出口（服务器看到的） | 显卡 | JA4 | SYN |", "|---|---|---|---|---|"]
+        what = "–" if not a or not a["changed"] else t("loop.setting", setting=a['changed'], base=a['base'])
+        notes = []
+        if k["computers"]:
+            notes.append(t("loop.machines", count=k["computers"]))
+        if k["left_out"]:
+            notes.append(t("loop.excluded", count=k["left_out"]))
+        if n in absent:
+            notes.append(t("loop.absent"))
+        note = t("list").join(notes) or "–"
+        lines.append(t("loop.sample_row",
+                       name=n,
+                       what=what,
+                       control=control[n] or '–',
+                       groups=k['groups'],
+                       missing=k['missing'] or t("enough"),
+                       note=note))
+    lines += ["", t("loop.network"), "", t("loop.network_table"), "|---|---|---|---|---|"]
     warnings = []
     for n in order:
         gpu = common(n, "webgl.unmasked_renderer")
         lines.append(f"| {n} | {common(n, 'ip.prefix')} AS{common(n, 'ip.asn')} {common(n, 'ip.as_name')} {common(n, 'ip.country')} | {gpu} | {common(n, 'tls.ja4')} | {common(n, 'tcp.signature')} |")
         if SOFTWARE_GPU.search(gpu):
-            warnings.append(f"{n} 用的是软件渲染，不是真实显卡。")
+            warnings.append(t("loop.software", name=n))
         a, base = known.get(n), known.get(n, {}).get("base")
         if a and a["changed"] == "proxy_env" and base in facts and common(n, "ip.prefix") == common(base, "ip.prefix"):
-            warnings.append(f"{n} 的出口和 {base} 相同，代理没有生效，或者代理就在同一个网络里。")
+            warnings.append(t("loop.proxy", name=n, base=base))
         if n in facts and "false" in common(n, "ip.timezone_fits_country").lower():
-            warnings.append(f"{n} 的时区和出口所在国家对不上：{common(n, 'ip.timezone_fits_country')}")
-    lines += [""] + [f"- 注意：{w}" for w in warnings] + ([""] if warnings else [])
-    lines += ["## 露馅的指纹检查", "", "| 组 | 次数 | 命中 |", "|---|---|---|"]
+            warnings.append(t("loop.timezone", name=n, value=common(n, 'ip.timezone_fits_country')))
+    lines += [""] + [t("loop.warning", warning=w) for w in warnings] + ([""] if warnings else [])
+    lines += [t("loop.checks"), "", t("loop.check_table"), "|---|---|---|"]
     tells = {}
     for a in order:
         hit = {n[3:]: sum(f[n] or 0 for f in feats[a]) for n in feats[a][0] if n.startswith("fp_")}
         tells[a] = {n: int(k) for n, k in hit.items() if k}
-        lines.append(f"| {a} | {len(feats[a])} | " + ("、".join(f"{fingerprint.CHECKS[n][1]}（{k}/{len(feats[a])}）" for n, k in tells[a].items()) or "无") + " |")
-    lines += ["", "## 与对照不同的原始值", "", "设备设置本来就要改的项（屏幕、核数、显卡名等）不列；出口不同的组也不列地址和 SYN。", ""]
+        lines.append(f"| {a} | {len(feats[a])} | " + (t("list").join(t("loop.hit", check=fingerprint.description(n), k=k, n=len(feats[a])) for n, k in tells[a].items()) or t("none")) + " |")
+    lines += ["", t("loop.raw"), "", t("loop.exclusions"), ""]
     for a in order:
         # An arm with one thing changed is also compared with what it was before: that is what the change did.
         for c in dict.fromkeys(filter(None, (control[a], known.get(a, {}).get("base")))):
@@ -435,62 +453,91 @@ def compare(folder: Path, arms: list[dict]) -> tuple[str, dict, dict]:
                 continue
             elsewhere = bool(known.get(a, {}).get("proxy_env")) != bool(known.get(c, {}).get("proxy_env"))
             found = [k for k, by in sorted(values.items()) if by.get(a) and by.get(c) and not by[a] & by[c] and not DEVICE.match(k) and not (elsewhere and EXIT.match(k))]
-            lines += [f"### {a}，和 {c} 比", ""] + ([f"- `{k}`\n  - {c}：`{min(values[k][c])[:180]}`\n  - {a}：`{min(values[k][a])[:180]}`" for k in found] or ["没有。"]) + [""]
-    lines += ["## 操作行为（中位数，括号内为最小到最大）", "", "| 特征 | " + " | ".join(order) + " |", "|---" * (len(order) + 1) + "|"]
+            lines += [t("loop.pair", arm=a, control=c), ""] + ([t("loop.values", key_name=k, control=c, before=min(values[k][c])[:180], arm=a, after=min(values[k][a])[:180]) for k in found] or [t("empty")]) + [""]
+    lines += [t("loop.behavior"), "", t("loop.feature") + " | ".join(order) + " |", "|---" * (len(order) + 1) + "|"]
     for n in sorted({k for a in order for k in feats[a][0] if not k.startswith("fp_")}):
         cells = []
         for a in order:
             v = [f[n] for f in feats[a] if f.get(n) is not None]
-            cells.append(f"{statistics.median(v):.3g}（{min(v):.3g}～{max(v):.3g}）" if v else "–")
+            cells.append(t("loop.range", median=statistics.median(v), low=min(v), high=max(v)) if v else "–")
         if any(c != "–" for c in cells):
             lines.append(f"| {n} | " + " | ".join(cells) + " |")
-    return SECRETS.hide("\n".join(lines) + "\n"), tells, samples
+    opening = plain_opening(folder, arms, data) if include_opening else ""
+    return SECRETS.hide(opening + "\n".join(lines) + "\n"), tells, samples
+
+
+def invite(*args: str) -> dict:
+    made = json.loads(arena("invite", *args))
+    url = urllib.parse.urlsplit(made["url"])
+    query = [(k, v) for k, v in urllib.parse.parse_qsl(url.query, keep_blank_values=True) if k != "lang"]
+    query.append(("lang", language()))
+    made["url"] = url._replace(query=urllib.parse.urlencode(query)).geturl()
+    return made
 
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    p.add_argument("--arms", type=Path)
-    p.add_argument("--run", required=True, help="r_...: also the seed of the tasks")
-    p.add_argument("--reps", type=int, default=3, help=f"times each arm plays; {NEEDED} are needed for a conclusion, and a run can be continued under the same name")
-    p.add_argument("--tasks", help="form,search,read,shop,slider,drag; without it all of them")
-    p.add_argument("--machine", default=os.getenv("RANGE_MACHINE", "m_local"))
-    p.add_argument("--release", type=Path, default=os.getenv("RANGE_RELEASE"), help="built Waymark folder containing dist/index.js")
-    p.add_argument("--port", type=int, default=9732, help="first port of the instances")
-    p.add_argument("--report-only", action="store_true")
-    p.add_argument("--people", action="store_true", help="also play the arms with tool \"person\": somebody has to sit at this computer")
-    p.add_argument("--people-link", action="store_true", help="print one link for all people, for computer and phone, and stop")
-    p.add_argument("--wait", type=int, default=30, help="minutes to wait for a person")
+    for stream in (sys.stdout, sys.stderr):  # a Windows console or a pipe may not know the characters of the chosen language
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(errors="backslashreplace")
+    try:
+        _run()
+    except (ContractError, OSError, json.JSONDecodeError) as error:
+        raise SystemExit(t("error", message=error_text(error))) from None
+
+
+def _run():
+    selector = Parser(add_help=False, allow_abbrev=False)
+    selector.add_argument("--lang")
+    selected, _ = selector.parse_known_args()
+    if selected.lang is not None:
+        if selected.lang not in ("en", "zh"):
+            selector.fail(t("bad.lang"))
+        os.environ["RANGE_LANG"] = selected.lang
+    os.environ.setdefault("RANGE_LANG", language())
+    p = Parser(description=t("loop.help"), formatter_class=argparse.RawDescriptionHelpFormatter, allow_abbrev=False)
+    p.add_argument("--lang", choices=("en", "zh"), help=t("help.lang"))
+    p.add_argument("--arms", type=Path, help=t("help.arms"))
+    p.add_argument("--run", required=True, help=t("help.run"))
+    p.add_argument("--reps", type=int, default=3, help=t("help.reps", needed=NEEDED))
+    p.add_argument("--tasks", help=t("help.tasks"))
+    p.add_argument("--machine", help=t("help.machine"), default=os.getenv("RANGE_MACHINE", "m_local"))
+    p.add_argument("--release", type=Path, default=os.getenv("RANGE_RELEASE"), help=t("help.release"))
+    p.add_argument("--port", type=int, default=9732, help=t("help.port"))
+    p.add_argument("--report-only", action="store_true", help=t("help.report"))
+    p.add_argument("--people", action="store_true", help=t("help.people"))
+    p.add_argument("--people-link", action="store_true", help=t("help.link"))
+    p.add_argument("--wait", type=int, default=30, help=t("help.wait"))
     o = p.parse_args()
     if not re.fullmatch(r"r_[a-zA-Z0-9_-]{1,40}", o.run):
-        p.error("--run must look like r_demo")
+        p.fail(t("bad.run"))
     if os.getenv("RANGE_LOCAL", "1") not in ("1", "0"):
-        p.error("RANGE_LOCAL must be 1 (local) or 0 (SSH)")
+        p.fail(t("bad.local"))
     if not 1 <= o.port <= 65535:
-        p.error("--port must be in 1..65535")
+        p.fail(t("bad.port"))
     if o.reps < 1:
-        p.error("--reps must be positive")
+        p.fail(t("bad.reps"))
     if o.people_link:
-        made = json.loads(arena("invite", "--type", "human", "--shared", "--run", o.run, *(["--tasks", o.tasks] if o.tasks else [])))
-        print(f"发给参与者的链接（电脑和手机都用这一条，每个人自动得到自己的编号）：\n{made['url']}\n进度：arena progress --run {o.run}")
+        made = invite("--type", "human", "--shared", "--run", o.run, *(["--tasks", o.tasks] if o.tasks else []))
+        print(t("loop.link", url=made["url"], run=o.run))
         return
     if not o.arms:
-        p.error("--arms is required")
+        p.fail(t("bad.arms"))
     folder = OUTPUT / o.run
     arms = resolve(json.loads(o.arms.read_text(encoding="utf-8")))
     if not o.report_only:
         playing = [a for a in arms if a["tool"] != "person" or o.people]
         for a in arms:
             if a not in playing:
-                print(f"{a['name']}: skipped, needs --people", flush=True)
+                print(t("loop.skipped", name=a["name"]), flush=True)
             if a["proxy_env"]:
                 SECRETS.proxy(a["proxy_env"])  # stop before the first visit, not in the middle
         if not LOCAL and not os.getenv("RANGE_REMOTE_EXPORTS", "").startswith("/"):
-            p.error("RANGE_LOCAL=0 requires an absolute RANGE_REMOTE_EXPORTS path")
+            p.fail(t("bad.remote"))
         if any(a["tool"] == "waymark" and o.port + i > 65535 for i, a in enumerate(playing)):
-            p.error("choose a lower --port to fit all arms")
+            p.fail(t("bad.ports"))
         if any(a["tool"] == "waymark" for a in playing):
             if not o.release or not (o.release / "dist/index.js").is_file():
-                p.error("give a built Waymark folder with --release or RANGE_RELEASE")
+                p.fail(t("bad.release"))
             o.release = o.release.resolve()
         folder.mkdir(parents=True, exist_ok=True, mode=0o700)
         instances, plays = {}, []
@@ -503,8 +550,8 @@ def main():
                 for a in playing:
                     w = instances.get(a["name"])
                     who = ["--type", "human"] if a["tool"] == "person" else ["--type", "agent", "--tool", a["tool"], "--tool-version", w.version if w else "chrome"]
-                    made = json.loads(arena("invite", *who, "--config", json.dumps({**a["config"], "arm": a["name"]}), "--device", a["device"], "--run", o.run, "--machine", o.machine,
-                                            "--entry", a["entry"], *(["--tasks", o.tasks + (",gesture" if a["device"] == "phone" and "gesture" not in o.tasks else "")] if o.tasks else [])))
+                    made = invite(*who, "--config", json.dumps({**a["config"], "arm": a["name"]}), "--device", a["device"], "--run", o.run, "--machine", o.machine,
+                                            "--entry", a["entry"], *(["--tasks", o.tasks + (",gesture" if a["device"] == "phone" and "gesture" not in o.tasks else "")] if o.tasks else []))
                     plays.append(person(a, made, folder, o.wait) if a["tool"] == "person" else play(a, made["url"], w))
         finally:
             for w in instances.values():
@@ -513,17 +560,17 @@ def main():
             (folder / "plays.json").write_text(json.dumps(before + plays, ensure_ascii=False, indent=1), encoding="utf-8")
         fetch(o.run, folder)
         if not any(play["ok"] for play in plays):
-            raise SystemExit("no arm finished, see plays.json")
-    text, tells, samples = compare(folder, arms)
-    (folder / "report.md").write_text(SECRETS.hide(plain_opening(folder, arms)) + text, encoding="utf-8")
+            raise SystemExit(t("loop.no_finish"))
+    text, tells, samples = compare(folder, arms, include_opening=True)
+    (folder / "report.md").write_text(text, encoding="utf-8")
     (folder / "tells.json").write_text(json.dumps(tells, ensure_ascii=False, indent=1), encoding="utf-8")
     (folder / "samples.json").write_text(json.dumps(samples, ensure_ascii=False, indent=1), encoding="utf-8")
     print(json.dumps(tells, ensure_ascii=False), folder / "report.md")
     short = {n: k["missing"] for n, k in samples.items() if k["missing"]}
     if short:
-        print(f"样本还不够下结论（每组要 {NEEDED}）：" + "、".join(f"{n} 还差 {k}" for n, k in short.items()))
+        print(t("loop.needed", needed=NEEDED) + t("list").join(t("loop.remaining", name=n, count=k) for n, k in short.items()))
     if not o.report_only and any(not play["ok"] for play in plays):
-        raise SystemExit("some visits failed, see plays.json before interpreting the report")
+        raise SystemExit(t("loop.failures"))
 
 
 if __name__ == "__main__":

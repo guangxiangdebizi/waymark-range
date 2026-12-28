@@ -2,6 +2,8 @@
 (() => {
   'use strict';
   const task = JSON.parse(document.getElementById('task-spec').textContent), root = document.getElementById('task'), started = ArenaRecorder.now();
+  const { ui } = task;
+  const t = (key, values) => ui[key].replace(/\{(\w+)\}/g, (_, name) => values[name]);
   /** h('button#id.cls', { onclick, disabled }, ...children) */
   function h(spec, props = {}, ...children) {
     const [, tag, id, cls] = /^([a-z0-9]+)(?:#([\w-]+))?((?:\.[\w-]+)*)$/.exec(spec), el = document.createElement(tag);
@@ -22,12 +24,12 @@
     try {
       const result = await post('/c/task', { answer, started_ms: started, ended_ms: ArenaRecorder.now(), attempts });
       ArenaRecorder.mark('result', { ok: result.ok });
-      show(h('section.sheet.narrow', {}, h('h1', {}, result.ok ? '完成了' : '已提交'), h('p#outcome', { role: 'status' }, result.ok ? '全部正确。' : `有 ${result.wrong} 处和要求不一样，不影响继续。`), h('a#next.button.primary', { href: `${ArenaRecorder.page.base}/start` }, '回到任务列表')));
+      show(h('section.sheet.narrow', {}, h('h1', {}, result.ok ? ui.complete : ui.submitted), h('p#outcome', { 'data-ok': String(result.ok), role: 'status' }, result.ok ? ui.correct : t('wrong', { wrong: result.wrong })), h('a#next.button.primary', { href: `${ArenaRecorder.page.base}/start` }, ui.backToList)));
       await ArenaRecorder.flush();
     } catch (err) {
       sending = false;
       const box = document.getElementById('send-error') ?? h('p#send-error.notice', { role: 'alert' });
-      box.textContent = '没有提交成功，请检查网络后再点一次。';
+      box.textContent = ui.sendError;
       root.append(box);
     }
   }
@@ -43,5 +45,5 @@
       el.addEventListener('pointermove', onMove); el.addEventListener('pointerup', onEnd); el.addEventListener('pointercancel', onEnd);
     });
   }
-  window.ArenaTask = { ...task, h, show, card, post, finish, follow, step: ArenaRecorder.step, reveal: ArenaRecorder.reveal };
+  window.ArenaTask = { ...task, t, h, show, card, post, finish, follow, step: ArenaRecorder.step, reveal: ArenaRecorder.reveal };
 })();

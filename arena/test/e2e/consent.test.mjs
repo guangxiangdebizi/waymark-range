@@ -1,3 +1,4 @@
+import { texts, defaultLang, format } from '../../i18n/index.mjs';
 // Consent version 4: what is read is said, an older session goes on under what its own text said, and leaving takes everything along.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -6,6 +7,7 @@ import { randomBytes, createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { Mouse, enter, launch, runAll, startArena } from './helpers.mjs';
 
+const d = texts[defaultLang];
 let arena, browser;
 before(async () => { arena = await startArena(); browser = await launch(); });
 after(async () => { await browser?.close(); await arena?.stop(); });
@@ -26,10 +28,10 @@ async function goOn({ cookie }) { const ctx = await newContext(); await ctx.addC
 test('the page says what is read, before anything is, and the second box is a choice', async () => {
   const page = await (await newContext()).newPage(), { url } = arena.invite('--type', 'human', '--tasks', 'slider'); await page.goto(url);
   const text = await page.locator('main').textContent();
-  for (const words of ['说明版本 4', '不记按了哪个键', '只记有多长', '键盘布局', '电量', '前三段', '加速度', '小计算', '记号', '训练', '下载', '一律不碰']) assert.ok(text.includes(words), words);
+  for (const words of [format(d.version, { version: '4' }), ...d.collected.flat(), d.purpose, d.generate, d.rights, d.storage, d.fiction]) assert.ok(text.includes(words), words);
   assert.equal(await page.locator('#generate').isChecked(), false); assert.equal(await page.locator('#agree').isChecked(), false);
   await page.check('#agree'); await page.click('#consent-go'); await page.waitForURL('**/start'); const id = arena.sessions()[0];
-  assert.equal(arena.row(id).consent_version, '4'); assert.equal(arena.row(id).consent_generate, undefined, 'not agreed to');
+  assert.equal(arena.row(id).lang, defaultLang); assert.equal(arena.row(id).consent_lang, defaultLang); assert.equal(arena.row(id).consent_version, '4'); assert.equal(arena.row(id).consent_generate, undefined, 'not agreed to');
   const other = await (await newContext()).newPage(); await other.goto(arena.invite('--type', 'human', '--tasks', 'slider').url); await other.check('#generate'); await other.check('#agree'); await other.click('#consent-go'); await other.waitForURL('**/start');
   assert.equal(arena.row(arena.sessions().find(s => s !== id)).consent_generate, true);
 });
@@ -53,7 +55,9 @@ test('a person can see and take along all of it; withdrawing leaves nothing in a
   const id = arena.sessions().find(s => !known.has(s)); await arena.surfaceStored(id);
   const dir = join(arena.dir, 'sessions', id), own = readdirSync(join(dir, 'parts'));
   assert.ok(own.length > 20); assert.ok(existsSync(join(dir, 'stream.jsonl.gz')));
-  await page.goto(`${arena.origin}/mine`); assert.match(await page.locator('#raw').textContent(), /\d+ 个环境里能读到的全部内容（\d+ 块），以及浏览器报告的 \d+ 个事件/);
+  await page.goto(`${arena.origin}/mine`); const raw = await page.locator('#raw').textContent();
+  const [realms, parts, events] = raw.replaceAll(',', '').match(/\d+/g).map(Number);
+  assert.ok(realms && parts && events); assert.equal(raw, format(d.raw, { realms, parts, events }) + d.download);
   const mine = await page.evaluate(async () => (await fetch('/mine/data')).json()); assert.equal(mine.session.session_id, id); assert.equal(mine.session.secret_hash, undefined); assert.ok(mine.stream.some(t => t.type === 'pointermove' && t.columns.screenX.length === t.n)); assert.ok(Object.values(mine.parts).every(Boolean));
   const out = join(arena.dir, 'out-new'); arena.cli('export', '--out', out); assert.ok(readFileSync(join(out, 'extra', 'stream.jsonl'), 'utf8').includes(id));
   await page.goto(`${arena.origin}/withdraw`); await page.check('#sure'); await page.click('#withdraw-go'); await page.waitForSelector('#withdrawn');

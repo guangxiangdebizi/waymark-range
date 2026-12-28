@@ -1,24 +1,13 @@
-// An original text written for this site. Facts come from the seed; every variant has the same length.
-export function ARTICLE(r) {
-  const keeper = r.pick(['老周', '老秦', '老冯', '老沈']), helper = r.pick(['阿宁', '阿川', '阿禾', '阿松']);
-  const period = r.pick(['六', '七', '八', '九']), steps = r.pick(['一百一十二', '一百二十六', '一百三十四', '一百四十八']);
-  const paint = r.pick(['红白', '黑白', '蓝白', '黄黑']), oil = r.pick(['周一', '周三', '周四', '周六']), bird = r.pick(['海鸥', '燕鸥', '鸬鹚', '海鹦']);
-  const lost = r.pick(['铜铃', '船灯', '罗盘', '水壶']);
-  const paragraphs = [
-    `北礁灯塔建在离岸四公里的一块礁石上，退潮时能看见它的底座，涨潮后只剩塔身露在水面。塔身刷成${paint}两色，每隔三年重新上一次漆。对岸的渔民不需要看清颜色也能认出它，因为它的灯光有自己的节奏：每${period}秒亮一次，亮的时间很短，像有人在远处轻轻眨了一下眼睛。`,
-    `灯塔里长期住着两个人。${keeper}在这里待了二十多年，负责机器和灯；${helper}是前年才来的，负责做饭、记账，还有每天写值班簿。值班簿是一本硬皮的横格本，写满一本就换一本，旧的按年份排在楼梯下面的木架上，最早的几本纸页已经发脆，翻的时候要用手掌托着。`,
-    `从底层到灯室要走${steps}级台阶。${keeper}说，刚来的时候他每天数一遍，后来不数了，因为腿自己会记得。台阶中段有一扇小窗，窗沿上常年放着一只搪瓷杯，谁上楼累了就在那里停一停，喝口水，看看海面上有没有船。值班簿里有不少记录就是在这扇窗前写下的，字迹比别处潦草一些。`,
-    `送油和蔬菜的小艇每个${oil}来一次。如果风浪太大，小艇会在外面绕一圈，用旗语告诉他们改天再来。去年冬天，小艇连续两次没能靠岸，两个人吃了九天的土豆和咸菜。${helper}在值班簿里写道：“今天的土豆切成了细条，算是换了一道菜。”${keeper}在旁边用铅笔补了一句：“还是土豆。”`,
-    `灯塔的机器并不复杂，但怕潮。每天清晨灯熄灭以后，${keeper}要把透镜擦一遍，再检查齿轮上的油。透镜是老式的，一圈一圈的玻璃棱把一盏不大的灯聚成一束，能照到二十多公里以外。擦透镜用的是旧棉布，新布会掉毛。旧棉布攒在一个饼干盒里，盒子上写着“不要扔”，字已经被手摸得看不太清。`,
-    `春天的时候，${bird}会在塔基的石缝里做窝。它们不怕人，但不喜欢有人从下面经过，所以那几个星期，两个人出门都绕到塔的另一侧。${helper}把每个窝的位置画在值班簿的最后一页，旁边注明几月几日孵出了几只。这些记录没有人要求写，也没有人来检查，不过每年都有。`,
-    `有一年台风过后，底层的仓库进了水，丢了一只用了很多年的${lost}。${keeper}找了三天，最后在值班簿里记下“未寻获”三个字。过了大约两个月，一位渔民在十几公里外的沙滩上捡到了它，托小艇送了回来。${helper}在那三个字后面画了一个箭头，写上“已归还”，又添了那位渔民的船号。`,
-    `现在很多船都有了卫星导航，灯塔的光不再是唯一的依靠。有人问${keeper}，这盏灯是不是可以关了。他想了想说，导航告诉你在哪里，灯告诉你有人在。说完他上楼去了。那天的值班簿只有一行：“天气晴，能见度好，灯正常。”和前一天一样，和后一天也一样。`
-  ];
-  const ask = (id, text, answer, wrong) => ({ id, text, answer, options: r.shuffle([answer, ...wrong.filter(w => w !== answer).slice(0, 3)]) });
-  const questions = [
-    ask('q1', '灯塔的灯每隔多少秒亮一次？', period, ['六', '七', '八', '九', '十']),
-    ask('q2', '小艇在每周的哪一天送来补给？', oil, ['周一', '周三', '周四', '周六', '周日']),
-    ask('q3', '台风过后丢失、后来又被送回来的是什么？', lost, ['铜铃', '船灯', '罗盘', '水壶', '渔网'])
-  ];
+// An original text for this site. Draw the same facts in the same order in each language.
+import { format, texts, defaultLang } from '../../i18n/index.mjs';
+
+export function ARTICLE(r, article = texts[defaultLang].article) {
+  const facts = {};
+  for (const key of ['keeper', 'helper', 'period', 'steps', 'paint', 'oil', 'bird', 'lost']) facts[key] = r.pick(article[key]);
+  const paragraphs = article.paragraphs.map(p => format(p, facts));
+  const questions = ['period', 'oil', 'lost'].map((key, i) => {
+    const answer = facts[key], options = r.shuffle([answer, ...article[key].filter(w => w !== answer)]);
+    return { id: `q${i + 1}`, text: article.questions[i], answer, options };
+  });
   return { paragraphs, questions };
 }

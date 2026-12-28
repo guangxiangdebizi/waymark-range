@@ -7,9 +7,9 @@
 [![CI](https://github.com/guangxiangdebizi/waymark-range/actions/workflows/ci.yml/badge.svg)](https://github.com/guangxiangdebizi/waymark-range/actions/workflows/ci.yml)
 [![MIT](https://img.shields.io/badge/license-MIT-2b7489)](LICENSE)
 
-<img src="docs/images/mydata.png" width="760" alt="A visitor's own page: 249 values the site has read, with two highlighted because the page and its workers disagree">
+<img src="docs/images/en/mydata.png" width="760" alt="A visitor's own page: 249 values the site has read, with two highlighted because the page and its workers disagree">
 
-*What one visit showed: 249 values. Two are highlighted because the page and its workers disagree. The visitor pages are in Chinese.*
+*What one visit showed: 249 values. Two are highlighted because the page and its workers disagree.*
 
 [Guides](docs/README.md) · [A visit in pictures](docs/tour.md) · [How it is built](docs/architecture.md) · [Every signal](docs/signals.md) · [Security policy](SECURITY.md)
 
@@ -17,7 +17,7 @@
 
 For browser developers, agent authors and researchers. Run a site you own to find out what a page can observe about a browser and its operator. Compare an automated browser with ordinary Chrome on the same computer. Then check whether the agent can finish a job on a made-up site with a known answer.
 
-**Use only systems you own and invite only people who agree to take part.** Keep links, recordings and reports private. The participant pages and the browser comparison reports are in Chinese.
+**Use only systems you own and invite only people who agree to take part.** Keep links, recordings and reports private. Pages, tasks and reports are in English. Set `RANGE_LANG=zh` for Chinese.
 
 ## How the parts fit
 
@@ -67,7 +67,7 @@ The main page is at `https://localhost:9730`. Opening it without an invitation j
 - A valid invitation and an explicit agreement start a session. The operator sets its label. A separate optional checkbox permits using a person's input rhythms to train an imitation model. Use fictitious task values only.
 - The site records browser and device features, page, frame and worker readings, rendering and timing samples, HTTP and connection details, task outcomes, mouse and touch paths, scrolling, key categories and timing, focus and available motion events. Site-local marks measure return visits.
 - The recorder excludes actual keystrokes and typed, selected or clipboard text. It does not request location, camera or microphone access. The server sees the address in memory. It stores the IPv4 /24 or IPv6 /48 prefix and can look up the network and country offline. Direct connections can include raw handshake bytes and masked HTTP/2 and SYN data. Treat exports as sensitive. See the [data contract](arena/CONTRACT.md).
-- **我的数据** shows the participant's data and download. **撤回** deletes sessions under the participant code, personal invitations and matching records in registered exports still at their original locations. A shared invitation stays usable by others. Withdrawal clears browser marks. After server-side deletion a returning browser can clear them on its next visit. Otherwise some marks can remain.
+- **My data** shows the participant's data and download. **Withdraw** deletes sessions under the participant code, personal invitations and matching records in registered exports still at their original locations. A shared invitation stays usable by others. Withdrawal clears browser marks. After server-side deletion a returning browser can clear them on its next visit. Otherwise some marks can remain.
 - Sessions expire after 90 days by default. The server checks at startup and every six hours. `ARENA_RETENTION_DAYS=0` disables automatic removal. Expiry and invitation validity are separate. The operator must remove moved copies, backups, profiles and derived files, including reports and training exports. Keep participant data on the server as promised on the consent page.
 
 ## Run a round against Waymark
@@ -86,7 +86,7 @@ python loop.py --arms arms/pair.json --run r_pair --machine m_demo --tasks slide
 
 ## Read a report
 
-Start with `out/r_pair/report.md`. Check **样本够不够** and `samples.json` before interpreting a difference. The loop asks for 20 groups per arm. Arena progress counts completed sessions for agents and distinct participants without automation traces for people. The loop can also see partial sessions, so check progress and task outcomes. A single visit gives a lead.
+Start with `out/r_pair/report.md`. Check **Sample size** and `samples.json` before interpreting a difference. The loop asks for 20 groups per arm. Arena progress counts completed sessions for agents and distinct participants without automation traces for people. The loop can also see partial sessions, so check progress and task outcomes. A single visit gives a lead.
 
 Read the network and graphics table first. Then look at rule hits (`tells.json`), differing values by context and request, and behavior medians and ranges. A missing measurement is unknown. The analyzer's separate [round comparison](analyzer/README.md) needs at least five visits per side for its stable-difference checks. That threshold does not replace the loop's sample check.
 

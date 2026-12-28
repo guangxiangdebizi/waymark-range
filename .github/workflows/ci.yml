@@ -7,8 +7,14 @@ permissions:
 
 jobs:
   unit:
+    name: unit (${{ matrix.lang }})
     runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [en, zh]
     env:
+      RANGE_LANG: ${{ matrix.lang }}
       OPENBLAS_NUM_THREADS: "1"
       OMP_NUM_THREADS: "1"
     steps:

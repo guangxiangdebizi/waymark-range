@@ -1,3 +1,4 @@
+import { controls } from '../../tools/task-controls.mjs';
 // A real server process, a real Chromium, and hands for it: a mouse that travels and a finger that slides.
 import { X509Certificate, createHash } from 'node:crypto';
 import { spawn, execFileSync } from 'node:child_process';
@@ -67,7 +68,10 @@ export async function enter(page, url) {
   await page.waitForSelector('html[data-arena-ready]', { timeout: 40000 });
 }
 
-const brief = page => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.brief > div')].map(d => [d.children[0].textContent, d.children[1].textContent])));
+async function brief(page) {
+  const { kind, spec } = await page.locator('#task-spec').evaluate(el => JSON.parse(el.textContent));
+  return controls(kind, spec, (await page.locator('html').getAttribute('lang')).split('-')[0]);
+}
 
 export class Mouse {
   constructor(page) { this.page = page; this.at = { x: 30, y: 30 }; }
@@ -102,55 +106,58 @@ export class Finger {
 export const solve = {
   async form(page, hand) {
     const want = await brief(page), choose = async (id, value) => { await page.waitForSelector(id); await page.selectOption(id, value); await page.locator(id).blur(); };
-    await hand.type('#username', want['用户名']); await page.keyboard.press('Enter');
-    await page.waitForSelector('#passphrase'); await hand.type('#passphrase', `${want['口令']}x`); await page.keyboard.press('Backspace'); await page.keyboard.press('Tab');
-    await choose('#city', want['所在城市']);
-    await page.waitForSelector('#plan'); await hand.tap(`#plan label:has-text("${want['套餐']}")`);
+    await hand.type('#username', want.username); await page.keyboard.press('Enter');
+    await page.waitForSelector('#passphrase'); await hand.type('#passphrase', `${want.passphrase}x`); await page.keyboard.press('Backspace'); await page.keyboard.press('Tab');
+    await choose('#city', want.city);
+    await page.waitForSelector('#plan'); await hand.tap(want.planId);
     await page.waitForSelector('#nickname'); await hand.tap('#nickname');
     // An input method: the text is composed first and then committed.
     const cdp = await page.context().newCDPSession(page);
-    await cdp.send('Input.imeSetComposition', { text: want['昵称'].slice(0, 2), selectionStart: 2, selectionEnd: 2 }); await sleep(80);
-    await cdp.send('Input.insertText', { text: want['昵称'] }); await cdp.detach(); await page.keyboard.press('Enter');
-    await page.waitForSelector('#note'); await hand.type('#note', want['备注']); await page.keyboard.press('Enter');
+    await cdp.send('Input.imeSetComposition', { text: want.nickname.slice(0, 2), selectionStart: 2, selectionEnd: 2 }); await sleep(80);
+    await cdp.send('Input.insertText', { text: want.nickname }); await cdp.detach(); await page.keyboard.press('Enter');
+    await page.waitForSelector('#note'); await hand.type('#note', want.note); await page.keyboard.press('Enter');
     await page.waitForSelector('#agree'); await hand.tap('#agree'); await hand.tap('#submit');
-    return [want['用户名'], want['口令'], want['备注'], want['昵称']];
+    return [want.username, want.passphrase, want.note, want.nickname];
   },
   async search(page, hand) {
-    const want = await brief(page); await hand.type('#query', want['先搜索']); await hand.tap('#search-go');
+    const want = await brief(page); await hand.type('#query', want.query); await hand.tap('#search-go');
     for (;;) {
-      await page.waitForSelector('.hit'); const hit = page.locator('.hit', { hasText: want['要找的型号'] }).filter({ hasText: want['颜色'] });
+      await page.waitForSelector('.hit'); const hit = page.locator(want.hit);
       if (await hit.count()) { await hand.tap(`#${await hit.first().getAttribute('id')}`); break; }
       const first = await page.locator('.hit').first().getAttribute('id'); await hand.tap('#next-page'); await page.waitForFunction(id => document.querySelector('.hit')?.id !== id, first);
     }
     await page.waitForSelector('#choose'); await hand.tap('#choose');
   },
   async read(page, hand) {
-    const text = (await page.locator('article').textContent()), find = re => re.exec(text)[1];
-    const answers = [find(/每(.)秒亮一次/), find(/小艇每个(周.)来一次/), find(/用了很多年的(.{2})。/)];
+    const answers = await brief(page);
     if (hand instanceof Mouse) for (let i = 0; i < 8; i++) { await page.mouse.wheel(0, 180); await sleep(110); }
     else { const { width, height } = page.viewportSize(); for (let i = 0; i < 6; i++) { await hand.slide([[{ x: width * 0.6, y: height * 0.75 }, { x: width * 0.55, y: height * 0.3 }]], 10); await sleep(250); } }
     await hand.tap('#to-quiz'); await page.waitForSelector('#quiz');
-    for (const [i, a] of answers.entries()) await hand.tap(`fieldset:nth-of-type(${i + 1}) label:has-text("${a}")`);
+    for (const id of answers) await hand.tap(id);
     await hand.tap('#submit');
   },
   async shop(page, hand) {
-    const want = await brief(page); await hand.tap(`.good:has-text("${want['商品']}")`); await page.waitForSelector('#product');
-    await hand.tap(`#product label:has-text("${want['颜色']}")`); await hand.tap(`#product label:has-text("${want['尺寸']}")`); await hand.tap('#more'); await hand.tap('#more'); await hand.tap('#add');
-    await page.waitForSelector('#checkout'); await hand.tap(`#checkout label:has-text("${want['送到']}")`); await hand.tap('#order');
+    const want = await brief(page); await hand.tap(want.product); await page.waitForSelector('#product');
+    await hand.tap(want.color); await hand.tap(want.size); await hand.tap('#more'); await hand.tap('#more'); await hand.tap('#add');
+    await page.waitForSelector('#checkout'); await hand.tap(want.address); await hand.tap('#order');
   },
   async slider(page, hand) {
-    for (let i = 0; i < 3; i++) { await page.waitForFunction(n => document.querySelector('h1')?.textContent.includes(`第 ${n} 次`), i + 1); const slot = await page.locator('.slot').boundingBox(), knob = await page.locator('#knob').boundingBox(); await hand.drag('#knob', f => f.x + slot.x - knob.x, f => f.y + 3); await sleep(120); }
+    for (let i = 0; i < 3; i++) { await page.waitForSelector(`#track[data-round="${i + 1}"]`); const slot = await page.locator('.slot').boundingBox(), knob = await page.locator('#knob').boundingBox(); await hand.drag('#knob', f => f.x + slot.x - knob.x, f => f.y + 3); await sleep(120); }
   },
   async drag(page, hand) {
-    const home = { 水果: ['苹果', '香蕉', '葡萄'], 文具: ['铅笔', '尺子', '橡皮'], 乐器: ['钢琴', '竹笛', '吉他'], 家具: ['椅子', '书桌', '衣柜'] };
-    for (let i = 1; i <= 5; i++) { const word = await page.locator(`#c${i}`).textContent(), bin = Object.keys(home).find(k => home[k].includes(word)); await page.locator('.bins').scrollIntoViewIfNeeded(); const b = await page.locator('.bin', { has: page.locator(`h2:text-is("${bin}")`) }).boundingBox(); await hand.drag(`#c${i}`, () => b.x + b.width / 2, () => b.y + b.height - 14); await sleep(80); }
+    for (const { card, bin } of await brief(page)) {
+      await page.locator('.bins').scrollIntoViewIfNeeded();
+      const b = await page.locator(bin).boundingBox();
+      await hand.drag(card, () => b.x + b.width / 2, () => b.y + b.height - 14); await sleep(80);
+    }
     await hand.tap('#submit');
   },
   async gesture(page, hand) {
+    const { swipes, tile } = await brief(page);
     const { width } = page.viewportSize(), strip = await page.locator('#slides').boundingBox(), y = strip.y + 90;
-    for (let i = 0; i < 4; i++) { await hand.slide([[{ x: width * 0.8, y }, { x: width * 0.2, y: y + 4 }]], 9); await sleep(700); }
+    for (let i = 0; i < swipes; i++) { await hand.slide([[{ x: width * 0.8, y }, { x: width * 0.2, y: y + 4 }]], 9); await sleep(700); }
     await hand.tap('#slide-ok'); await page.waitForSelector('.tiles');
-    const tile = /长按“(.)”/.exec(await page.locator('h1').textContent())[1]; await hand.hold(`.tile:text-is("${tile}")`, 800);
+    await hand.hold(tile, 800);
     await page.waitForSelector('#map'); const m = await page.locator('#map').boundingBox(), cx = m.x + m.width / 2, cy = m.y + m.height / 2;
     await hand.slide([[{ x: cx - 40, y: cy }, { x: cx - 80, y: cy - 6 }], [{ x: cx + 40, y: cy }, { x: cx + 80, y: cy + 6 }]], 14); await hand.tap('#pinch-ok');
   }

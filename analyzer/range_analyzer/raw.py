@@ -12,6 +12,8 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterator
 
+from .i18n import t
+
 SCALES = (1, 10, 100, 1000, 10000)
 
 
@@ -31,16 +33,16 @@ def decode_columns(coded: dict[str, Any], n: int) -> dict[str, list[Any]]:
         elif "d" in form:
             scale, total, values = form.get("x", 1), 0, []
             if scale not in SCALES:
-                raise ValueError(f"column {name}: scale {scale}")
+                raise ValueError(t("raw.scale", name=name, scale=scale))
             for step in form["d"]:
                 total += step
                 values.append(total / scale if scale > 1 else total)
         elif "v" in form:
             values = form["v"]
         else:
-            raise ValueError(f"column {name}: unknown form")
+            raise ValueError(t("raw.form", name=name))
         if len(values) != n:
-            raise ValueError(f"column {name}: {len(values)} values for {n} rows")
+            raise ValueError(t("raw.rows", name=name, count=len(values), rows=n))
         out[name] = values
     return out
 

@@ -7,16 +7,14 @@ work, not from what one run happened to show.
 
 from __future__ import annotations
 
-import re
 from typing import Callable
 
-_NUMBER = re.compile(r"-?\d+(\.\d+)?")
-
-
-def _number(text: str) -> float | None:
-    """Leading number of a shown value: `3`, or `1（1 到 1）` for a range."""
-    found = _NUMBER.match(text.strip())
-    return float(found.group()) if found else None
+def _number(raw: str) -> float | None:
+    """Use the raw observation, including the unrounded median of a range."""
+    try:
+        return float(raw)
+    except ValueError:
+        return None
 
 
 def _says_true(control: str, arm: str) -> bool:

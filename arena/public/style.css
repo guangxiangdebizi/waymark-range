@@ -1,4 +1,6 @@
 :root { --ink: #10241f; --soft: #51655f; --line: #c3cfca; --ground: #e9eeec; --sheet: #ffffff; --green: #0b5f4d; --green-dark: #084838; --amber: #ffe08a; --red: #a3261c; font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", sans-serif; color: var(--ink); background: var(--ground); }
+/* Chinese fonts draw the English apostrophe and quotation marks as wide as a character. */
+:root:lang(en) { font-family: system-ui, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
 * { box-sizing: border-box; }
 body { margin: 0; font-size: 16px; line-height: 1.7; }
 .bar { display: flex; flex-wrap: wrap; gap: 4px 24px; align-items: center; padding: 12px 24px; background: var(--green-dark); }
@@ -68,3 +70,11 @@ table { width: 100%; border-collapse: collapse; font-size: 14px; } th { text-ali
 .kinds .head { display: flex; flex-wrap: wrap; gap: 0 12px; overflow-wrap: anywhere; min-width: 0; } .kinds .fine { grid-column: 1 / -1; margin: 0; } .kinds progress { width: 100%; height: 10px; appearance: none; border: 0; background: #dfe7e4; color: #c98a00; } .kinds progress::-webkit-progress-bar { background: #dfe7e4; } .kinds progress::-webkit-progress-value, .kinds progress::-moz-progress-bar { background: #c98a00; } .kinds .done progress::-webkit-progress-value, .kinds .done progress::-moz-progress-bar { background: var(--green); }
 @media (max-width: 600px) { .kinds li { grid-template-columns: 1fr auto; } .kinds .head { grid-column: 1 / -1; } }
 #personal { overflow-wrap: anywhere; user-select: all; }
+:lang(en).bin, :lang(en).token, :lang(en).tile { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 600px) {
+  html:lang(en) .token, html:lang(en) .tile { padding-inline: 6px; }
+  html:lang(en) .tile { font-size: 18px; }
+  html:lang(en) .bin { padding-inline: 4px; }
+  html:lang(en) .bin h2 { font-size: 16px; }
+  html:lang(en) .hit { grid-template-columns: 1fr 4em 3em; gap: 8px; }
+}

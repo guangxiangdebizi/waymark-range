@@ -1,6 +1,6 @@
-# 实验协议
+[英文版](03-study-protocol.md)
 
-Proposed study protocol covering control groups, sample sizes, participant consent, group splits and false positives. The suggested sizes are study design choices. See the [analyzer guide](../README.md) for enforced checks.
+# 实验协议
 
 ## 先说结论
 
@@ -89,5 +89,5 @@ A2 是可选实验设计。当前脚本只提供普通 Chrome 和 Waymark 驱动
 
 - `run_id` 是批次号。严格切分会把同批次、同一参与者或同机器的会话归为同一组。单批数据可以做单轮比较，不适合严格交叉验证。
 - 用 `--machine` 写入非实名的 `actor.config.machine_id`，以便按机器隔离。
-- 导出时按会话重排 `seq`，`page_seq` 表示页面内序号。时间见[数据契约](../../arena/CONTRACT.md)。
-- `coalesced` 为合并采样数。名称见[目录](../../arena/design.md)，别名见 `range_analyzer/signals.py` 和 `--signal-map`。
+- 导出时按会话重排 `seq`，`page_seq` 表示页面内序号。时间见[数据契约](../../arena/CONTRACT.zh-CN.md)。
+- `coalesced` 为合并采样数。名称见[目录](../../arena/design.zh-CN.md)，别名见 `range_analyzer/signals.py` 和 `--signal-map`。
