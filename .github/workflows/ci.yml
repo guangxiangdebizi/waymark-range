@@ -66,7 +66,22 @@ jobs:
         run: npm run test:e2e
       - name: Check pagination on a local work site
         run: node work/run.mjs --arms playwright --only metadata/feed-pages --out out/work-ci
+
+  local-journeys:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install the locked browser driver
+        run: |
+          npm ci --prefix arena
+          echo "ARENA_CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - name: Check local journeys with keyboard and touch
         run: node work/browser/journeys.mjs
       - name: Check study navigation, withdrawal and timing
+        if: ${{ !cancelled() }}
         run: node study/browser.mjs
