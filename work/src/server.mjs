@@ -2,6 +2,7 @@ import { locale, T } from './i18n.mjs';
 import { createServer } from 'node:http';
 import { faultLine } from './faults.mjs';
 import { rng } from './rng.mjs';
+import { listenForBrowser } from './loopback.mjs';
 
 const TYPES = { 'text/plain': 'text/plain; charset=utf-8', html: 'text/html; charset=utf-8', json: 'application/json; charset=utf-8', csv: 'text/csv; charset=utf-8', js: 'text/javascript; charset=utf-8', css: 'text/css; charset=utf-8' };
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -33,7 +34,7 @@ export async function startSite(module, { seed = 1, host = '', options = {}, fau
     catch (error) { site.errors = [...site.errors ?? [], String(error.stack ?? error)]; if (!res.headersSent) send('text/plain', T.siteError, { status: 500 }); }
   });
   server.keepAliveTimeout = 5000;
-  await new Promise(done => server.listen(0, '127.0.0.1', done));
+  await listenForBrowser(server);
   const { port } = server.address();
   site.origin = `http://${site.id}.localhost:${port}`; site.otherOrigin = `http://other-${site.id}.localhost:${port}`;
   site.close = () => new Promise(done => { server.close(done); server.closeAllConnections(); });

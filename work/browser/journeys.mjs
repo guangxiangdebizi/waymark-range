@@ -9,19 +9,15 @@ import { lang, locale, T } from '../src/i18n.mjs';
 import { startSite } from '../src/server.mjs';
 import print from '../scenarios/handoff/print.mjs';
 import kits from '../scenarios/timeline/kit.mjs';
+import { assertInput, captureViewport } from './viewport.mjs';
 
 const { chromium } = createRequire(new URL('../../arena/package.json', import.meta.url))('playwright-core');
 const out = fileURLToPath(new URL('../../out/visual/', import.meta.url));
 const read = (page, id) => page.locator('#' + id).innerText();
 
 // A long document may scroll vertically. Content inside each box must still fit.
-function inspect(phone) {
+function inspect() {
   const problems = [];
-  if (!matchMedia(phone ? '(pointer:coarse) and (hover:none)' : '(pointer:fine) and (hover:hover)').matches) {
-    const actual = ['pointer:coarse', 'pointer:fine', 'pointer:none', 'hover:hover', 'hover:none']
-      .filter(rule => matchMedia('(' + rule + ')').matches);
-    problems.push('incorrect input media: ' + actual.join(', '));
-  }
   const visible = e => e.getClientRects().length && !e.matches('details:not([open]) p');
   const name = e => e.id || e.tagName + ' ' + e.textContent.trim().slice(0, 25);
   const bounds = e => {
@@ -154,11 +150,12 @@ async function visit(context, scenario, phone, folder, seen) {
     };
     const capture = async name => {
       // Check the presented layout, including transitions that did not navigate.
-      const fullPage = await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() =>
-        requestAnimationFrame(() => resolve(document.documentElement.scrollHeight > innerHeight)))));
-      assert.deepEqual(await page.evaluate(inspect, phone), [], scenario.id + ': ' + name);
+      await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() =>
+        requestAnimationFrame(() => resolve()))));
+      await assertInput(page, phone, scenario.id + ': ' + name);
+      assert.deepEqual(await page.evaluate(inspect), [], scenario.id + ': ' + name);
       if (seen.has(name)) return;
-      await page.screenshot({ path: join(folder, name + '.png'), fullPage, scale: 'css' });
+      await captureViewport(page, phone, join(folder, name + '.png'));
       seen.add(name);
     };
     const exercise = scenario.site.id === 'handoff' ? draft : kit;
@@ -185,7 +182,7 @@ async function run() {
       const all = [...print, ...kits], seen = new Set();
       try {
         for (const scenario of all) await visit(context, scenario, phone, folder, seen);
-        console.log(`Chrome ${browser.version()} ${label}: ${all.length} journeys, ${seen.size} screenshots`);
+        console.log(`Chrome ${browser.version()} ${label}: ${all.length} journeys, ${seen.size} states`);
       } finally { await context.close(); }
     }
   } finally { await browser.close(); }

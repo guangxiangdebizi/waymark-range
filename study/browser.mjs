@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { once } from 'node:events';
 import { studyServer } from './server.mjs';
 import { labels } from './labels.mjs';
+import { captureViewport } from '../work/browser/viewport.mjs';
 
 const { chromium } = createRequire(new URL('../arena/package.json', import.meta.url))('playwright-core');
 const folder = fileURLToPath(new URL('../out/study-visual/', import.meta.url));
@@ -52,10 +53,9 @@ async function exercise(lang, phone, origin) {
         return issues;
       });
       assert.deepEqual(faults, [], name);
-      const fullPage = await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() =>
-        requestAnimationFrame(() => resolve(document.documentElement.scrollHeight > innerHeight)))));
-      await page.screenshot({ path: join(folder, [lang, mode, name].join('-') + '.png'),
-        fullPage, scale: 'css', mask: [page.locator('#items ol')], maskColor: '#d8e9dd' });
+      await captureViewport(page, phone, join(folder, [lang, mode, name].join('-') + '.png'), {
+        mask: [page.locator('#items ol')], maskColor: '#d8e9dd',
+      });
     };
     await page.goto(origin);
     const media = phone ? '(pointer: coarse) and (hover: none)' : '(pointer: fine) and (hover: hover)';

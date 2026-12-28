@@ -10,6 +10,24 @@ import { compare, summarize } from '../src/campaign-report.mjs';
 import { run } from '../campaign.mjs';
 import plan from '../plans/lifecycle.json' with { type: 'json' };
 import pair from '../plans/paired.json' with { type: 'json' };
+import { listenForBrowser } from '../src/loopback.mjs';
+import { createServer } from 'node:net';
+import { EventEmitter } from 'node:events';
+
+test('loopback pages use dynamic ports and skip occupied bindings', async t => {
+  const site = createServer();
+  await listenForBrowser(site);
+  t.after(() => site.close());
+  assert.equal(site.address().address, '127.0.0.1');
+  assert.ok(site.address().port >= 49152 && site.address().port <= 65535);
+  const fake = new EventEmitter(), ports = new Set();
+  fake.listen = port => {
+    ports.add(port);
+    queueMicrotask(() => ports.size === 1 ? fake.emit('error', { code: 'EADDRINUSE' }) : fake.emit('listening'));
+  };
+  await listenForBrowser(fake);
+  assert.equal(ports.size, 2);
+});
 
 const all = await scenarios();
 const make = config => compile(config, all, ARMS);
