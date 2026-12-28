@@ -1,0 +1,6 @@
+[
+  { "name": "chrome", "tool": "plain-chrome-cdp" },
+  { "name": "chrome-proxy", "from": "chrome", "change": { "proxy_env": "RANGE_PROXY" } },
+  { "name": "waymark", "tool": "waymark", "config": { "persona": true } },
+  { "name": "waymark-proxy", "from": "waymark", "change": { "proxy_env": "RANGE_PROXY" }, "control": "chrome-proxy" }
+]

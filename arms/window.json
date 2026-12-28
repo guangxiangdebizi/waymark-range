@@ -1,0 +1,7 @@
+[
+  {"name": "chrome", "tool": "plain-chrome-cdp"},
+  {"name": "waymark", "tool": "waymark"},
+  {"name": "waymark-away", "from": "waymark", "change": {"start": "away"}},
+  {"name": "window", "tool": "waymark", "settings": {"engine": "electron"}, "start": "app"},
+  {"name": "window-away", "from": "window", "change": {"start": "away"}}
+]

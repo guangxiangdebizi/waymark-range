@@ -1,0 +1,28 @@
+# Changelog
+
+## 0.5.0
+
+First public release. The arena, analyzer, comparison loop and work range now ship together.
+
+- Compare scripted Chrome with a supplied Waymark build on one computer. Local mode is the default. SSH requires explicit configuration. The loop can use the local test key without installing it system-wide.
+- Run seeded jobs against fictional sites. Judges use expected values, requests and receipts to check outcomes, including unintended writes. The work report lists results and failed checks by seed.
+- Fixed an observer effect in Chrome 156. Asking the parent window for a new frame’s property descriptors could give the frame’s lazy `Temporal` objects the parent’s prototypes. The recorder now asks the frame itself. It also documents the unused advertising APIs in this build.
+- Added public setup and hosting guides, synthetic network fixtures and contribution instructions.
+- The arena writes `arena_version` as release metadata. The JSONL contract remains v1. Consent stays at version 4 because it gates collection of the raw record. The analyzer training export keeps schema version 1. Existing sessions retain the version recorded when they began. The MCP clients still negotiate protocol `2025-06-18`.
+
+## 0.4.0
+
+- Added raw browser readings across pages, frames and workers, per-page checks for changed functions, timing samples and return-visit marks. Content-addressed blocks reduce duplication.
+- Added compressed event columns, coalesced and predicted samples, request timing and order, ClientHello bytes, masked HTTP/2 frames and masked SYN data. Existing named signals remain available. See the [export contract](arena/CONTRACT.md).
+- Limited `pointerrawupdate` to the task list because listening can change pointer delivery. Left out device connection listeners that interfere with the back-forward cache. The completeness test checks observed APIs against documented exclusions.
+- Introduced consent version 4, a separate opt-in for training an imitation model and a participant download. Older sessions continue without raw collection. Withdrawal and retention also cover the new files and shared parts.
+- Added single-change sensitivity checks, optional comparisons with published methods, and `range_analyzer learn` for static and sequence exports with group splits. The comparison work exposed gaps in font, math, timezone, style, WebGL and scroll readings.
+
+## 0.3.0
+
+- **Privacy correction for older installations.** Through 0.2.1, proxied TLS connection labels could contain a full IP. They now use random IDs. Run `node bin/arena.mjs redact` from the configured arena to clean old sessions and registered exports. Clean copied or moved data separately.
+- Added direct and proxied entries sharing one store, entry selection and fallback, and a certificate renewal hook. Worker and frame requests are attributed to their own contexts.
+- Added Linux SYN measurements and observation of QUIC Initial packets. Full HTTP/3 settings, QPACK and priorities remain outside coverage.
+- Fixed a control measurement. Playwright's `--disable-field-trial-config` removed a ClientHello extension in Chromium 159 and changed JA4. The Chrome driver now leaves that flag out. Check other builds independently.
+- Added shared invitations with personal withdrawal, automation-trace exclusions for the human baseline and a 20-group progress check. Added comparison arms for phone emulation, proxies, graphics, settings and people.
+- Added connection timeouts, rate and storage limits and expanded the signal catalogue.

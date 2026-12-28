@@ -1,0 +1,25 @@
+[Unit]
+Description=Waymark arena (consent-gated collection site)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=range-site
+Group=range-site
+WorkingDirectory=/srv/waymark-range/site
+EnvironmentFile=/etc/waymark-range/arena.env
+ExecStart=/usr/bin/node bin/arena.mjs serve
+ExecReload=/bin/kill -HUP $MAINPID
+Restart=on-failure
+
+CapabilityBoundingSet=
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+ReadWritePaths=/srv/waymark-range/state
+MemoryMax=600M
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

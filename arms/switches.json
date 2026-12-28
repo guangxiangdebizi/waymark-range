@@ -1,0 +1,10 @@
+[
+  { "name": "chrome", "tool": "plain-chrome-cdp" },
+  { "name": "waymark", "tool": "waymark", "config": { "persona": true } },
+  { "name": "waymark-persona-off", "from": "waymark", "change": { "profile.persona": "off" } },
+  { "name": "waymark-pacing-off", "from": "waymark", "change": { "waymark.capabilities.pacing": "action.pacing.off" } },
+  { "name": "waymark-keys-fast", "from": "waymark", "change": { "waymark.capabilities.keyboard": "action.keyboard.fast" } },
+  { "name": "waymark-keys-burst", "from": "waymark", "change": { "waymark.capabilities.keyboard": "action.keyboard.burst" } },
+  { "name": "waymark-idle-drift", "from": "waymark", "change": { "waymark.capabilities.idle": "idle.drift" } },
+  { "name": "waymark-ambient-off", "from": "waymark", "change": { "waymark.browser.ambientMouse.enabled": false } }
+]

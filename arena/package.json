@@ -1,0 +1,16 @@
+{
+  "name": "waymark-arena",
+  "version": "0.5.0",
+  "private": true,
+  "description": "Self-hosted, consent-gated test site that records what a website can learn from its visitors.",
+  "type": "module",
+  "engines": { "node": ">=20.12" },
+  "bin": { "arena": "bin/arena.mjs" },
+  "scripts": {
+    "start": "node bin/arena.mjs serve",
+    "test": "node --test --test-concurrency=1 test/unit/*.test.mjs",
+    "test:e2e": "node --test --test-concurrency=1 test/e2e/*.test.mjs",
+    "catalog": "node tools/render-catalog.mjs"
+  },
+  "devDependencies": { "playwright-core": "1.63.0" }
+}

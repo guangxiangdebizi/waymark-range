@@ -1,0 +1,6 @@
+[
+  { "name": "chrome", "tool": "plain-chrome-cdp" },
+  { "name": "waymark", "tool": "waymark", "config": { "persona": true } },
+  { "name": "waymark-gpu-host", "from": "waymark", "change": { "profile.device.gpu": "host" } },
+  { "name": "waymark-gpu-script", "from": "waymark", "change": { "profile.device.apply": "script" } }
+]

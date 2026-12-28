@@ -1,0 +1,4 @@
+[
+  { "name": "chrome", "tool": "plain-chrome-cdp" },
+  { "name": "waymark", "tool": "waymark" }
+]
