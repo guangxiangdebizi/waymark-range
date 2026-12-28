@@ -2,7 +2,7 @@
 
 Choose a guide for observing a browser on your own site, reading the evidence or checking a job on a fictional site.
 
-[简体中文](README.zh-CN.md) · [Project home](../README.md) · [Waymark Browser 0.40.2](https://github.com/guangxiangdebizi/waymark-browser)
+[简体中文](README.zh-CN.md) · [Project home](../README.md) · [Waymark Browser](https://github.com/guangxiangdebizi/waymark-browser)
 
 - [Try it on one computer](#try-it-on-one-computer)
 - [Compare a browser](#compare-a-browser)

@@ -33,7 +33,7 @@ node bin/arena.mjs invite --type human --device desktop --run r_demo --tasks sli
 
 ```bash
 node bin/arena.mjs invite --type human --shared --run r_study
-node bin/arena.mjs invite --type agent --tool waymark --tool-version 0.40.2 \
+node bin/arena.mjs invite --type agent --tool waymark --tool-version 0.40.3 \
   --machine m_demo --device desktop --run r_agent --config '{"arm":"waymark"}'
 node bin/arena.mjs list
 node bin/arena.mjs progress --run r_agent

@@ -1,6 +1,6 @@
 # Waymark 靶场 0.5.0
 
-[English](README.md) · [Waymark Browser 0.40.2](https://github.com/guangxiangdebizi/waymark-browser) · [变更记录](CHANGELOG.md) · [MIT](LICENSE)
+[English](README.md) · [Waymark Browser](https://github.com/guangxiangdebizi/waymark-browser) · [变更记录](CHANGELOG.md) · [MIT](LICENSE)
 
 <div align="center">
 
@@ -72,7 +72,7 @@ python loop.py --arms arms/chrome.json --run r_smoke --tasks slider --reps 1
 
 ## 与 Waymark 跑一轮
 
-1. 准备已构建的 [Waymark Browser](https://github.com/guangxiangdebizi/waymark-browser) 0.40.2 目录，包括依赖和 `dist/index.js`。如果源码目录和本仓库并列，运行 `(cd ../waymark-browser && npm ci && npm run build)`。将 `RANGE_RELEASE` 指向该目录。
+1. 准备已构建的 [Waymark Browser](https://github.com/guangxiangdebizi/waymark-browser) 目录（0.40.2 或更新），包括依赖和 `dist/index.js`。如果源码目录和本仓库并列，运行 `(cd ../waymark-browser && npm ci && npm run build)`。将 `RANGE_RELEASE` 指向该目录。
 2. 选一个不含个人信息的机器编号。保持站点运行，让每种浏览器做一道短题。脚本会启动独立的 Waymark 实例。两组使用同一个 Chrome 可执行文件。Waymark 驱动通过 MCP 执行固定步骤。本地测试会关闭 Waymark 的外部 IP 检查和启动页。
 
 ```bash

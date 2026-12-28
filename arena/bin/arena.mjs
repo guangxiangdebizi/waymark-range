@@ -16,7 +16,7 @@ const HELP = `arena <command>
   serve                                   run the site (settings: environment variables, see README.md)
   cert    [--host localhost]              make a self-signed certificate for testing
   invite  --type human|agent [options]    register who will operate and print the link
-          --participant p_x|new --tool plain-chrome|waymark|opendive|plain-chrome-cdp|other --tool-version 0.40.2
+          --participant p_x|new --tool plain-chrome|waymark|opendive|plain-chrome-cdp|other --tool-version 0.40.3
           --config '{"persona":true}' --device desktop|phone|tablet --run r_x --seed text --tasks form,read
           --reps 1 --max-sessions 1 --expires-days 14 --note "test network" --count 1
           --machine m_demo   the computer it runs on (always give it for agents and for a person on the same computer)

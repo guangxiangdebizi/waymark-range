@@ -2,7 +2,7 @@
 
 从这里选择要做的事，了解怎样在自己的站点上观察浏览器、解读结果，或在虚构网站上验收一项工作。
 
-[English](README.md) · [项目首页](../README.zh-CN.md) · [Waymark Browser 0.40.2](https://github.com/guangxiangdebizi/waymark-browser)
+[English](README.md) · [项目首页](../README.zh-CN.md) · [Waymark Browser](https://github.com/guangxiangdebizi/waymark-browser)
 
 - [在一台电脑上试用](#在一台电脑上试用)
 - [比较浏览器](#比较浏览器)

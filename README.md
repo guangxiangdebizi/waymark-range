@@ -1,6 +1,6 @@
 # Waymark Range 0.5.0
 
-[简体中文](README.zh-CN.md) · [Waymark Browser 0.40.2](https://github.com/guangxiangdebizi/waymark-browser) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
+[简体中文](README.zh-CN.md) · [Waymark Browser](https://github.com/guangxiangdebizi/waymark-browser) · [Changelog](CHANGELOG.md) · [MIT](LICENSE)
 
 <div align="center">
 
@@ -72,7 +72,7 @@ The main page is at `https://localhost:9730`. Opening it without an invitation j
 
 ## Run a round against Waymark
 
-1. Prepare a built [Waymark Browser](https://github.com/guangxiangdebizi/waymark-browser) 0.40.2 folder with its dependencies and `dist/index.js`. For a source checkout beside this one, run `(cd ../waymark-browser && npm ci && npm run build)`. Set `RANGE_RELEASE` to that folder.
+1. Prepare a built [Waymark Browser](https://github.com/guangxiangdebizi/waymark-browser) folder (0.40.2 or newer) with its dependencies and `dist/index.js`. For a source checkout beside this one, run `(cd ../waymark-browser && npm ci && npm run build)`. Set `RANGE_RELEASE` to that folder.
 2. Choose a machine code without personal information. With the site still running, play one short task in each browser. The loop starts a separate Waymark instance. The paired arms use the same Chrome executable. The Waymark driver uses MCP and fixed steps. Local runs disable Waymark’s external IP check and startup tab.
 
 ```bash
