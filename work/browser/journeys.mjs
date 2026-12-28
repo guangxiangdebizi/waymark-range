@@ -17,8 +17,11 @@ const read = (page, id) => page.locator('#' + id).innerText();
 // A long document may scroll vertically. Content inside each box must still fit.
 function inspect(phone) {
   const problems = [];
-  if (!matchMedia(phone ? '(pointer:coarse) and (hover:none)' : '(pointer:fine) and (hover:hover)').matches)
-    problems.push('incorrect input media');
+  if (!matchMedia(phone ? '(pointer:coarse) and (hover:none)' : '(pointer:fine) and (hover:hover)').matches) {
+    const actual = ['pointer:coarse', 'pointer:fine', 'pointer:none', 'hover:hover', 'hover:none']
+      .filter(rule => matchMedia('(' + rule + ')').matches);
+    problems.push('incorrect input media: ' + actual.join(', '));
+  }
   const visible = e => e.getClientRects().length && !e.matches('details:not([open]) p');
   const name = e => e.id || e.tagName + ' ' + e.textContent.trim().slice(0, 25);
   const bounds = e => {
@@ -150,11 +153,11 @@ async function visit(context, scenario, phone, folder, seen) {
       await page.waitForURL(origin + '/' + next);
     };
     const capture = async name => {
-      assert.deepEqual(await page.evaluate(inspect, phone), [], scenario.id + ': ' + name);
-      if (seen.has(name)) return;
-      // Let the compositor present the post-navigation layout before capture.
+      // Check the presented layout, including transitions that did not navigate.
       const fullPage = await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() =>
         requestAnimationFrame(() => resolve(document.documentElement.scrollHeight > innerHeight)))));
+      assert.deepEqual(await page.evaluate(inspect, phone), [], scenario.id + ': ' + name);
+      if (seen.has(name)) return;
       await page.screenshot({ path: join(folder, name + '.png'), fullPage, scale: 'css' });
       seen.add(name);
     };
