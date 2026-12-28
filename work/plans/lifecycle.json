@@ -1,0 +1,50 @@
+{
+  "schema": "waymark-campaign/1",
+  "arms": [
+    "playwright"
+  ],
+  "seeds": [
+    11
+  ],
+  "followUp": [
+    23
+  ],
+  "holdout": [
+    47
+  ],
+  "suites": {
+    "timeline": {
+      "device": [
+        "desktop",
+        "phone"
+      ],
+      "deadlineMinutes": [
+        30
+      ],
+      "distanceMinutes": [
+        1,
+        10
+      ]
+    },
+    "handoff": {
+      "device": [
+        "desktop",
+        "phone"
+      ],
+      "visit": [
+        1,
+        5
+      ],
+      "guidance": [
+        "auto",
+        "expanded",
+        "compact"
+      ]
+    },
+    "native": {
+      "cases": [
+        "metadata/feed-pages"
+      ]
+    }
+  }
+}

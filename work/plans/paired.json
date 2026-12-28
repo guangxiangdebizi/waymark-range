@@ -1,0 +1,34 @@
+{
+  "schema": "waymark-campaign/1",
+  "arms": [
+    "playwright",
+    "waymark"
+  ],
+  "seeds": [
+    1
+  ],
+  "followUp": [
+    2
+  ],
+  "holdout": [
+    3
+  ],
+  "suites": {
+    "timeline": {
+      "device": [
+        "desktop",
+        "phone"
+      ]
+    },
+    "handoff": {
+      "device": [
+        "desktop",
+        "phone"
+      ],
+      "visit": [
+        1,
+        3
+      ]
+    }
+  }
+}

@@ -11,6 +11,9 @@ Choose a guide for observing a browser on your own site, reading the evidence or
 - [Add a signal](#add-a-signal)
 - [Add a work scenario](#add-a-work-scenario)
 - [Understand the data](#understand-the-data)
+- [Run a campaign across builds](../work/CAMPAIGNS.md)
+- [Compare verification formats](../study/README.md)
+- [Experimental design and sources](experiments.md)
 
 ## Try it on one computer
 

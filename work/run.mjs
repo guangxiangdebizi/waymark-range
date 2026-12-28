@@ -30,7 +30,12 @@ export async function play(scenario, arm, seed, folder, name = arm.part) {
   const ms = Date.now() - started, check = (name, ok, got, want) => checks.push({ name, ok: !!ok, got, want });
   try { await scenario.judge({ site, sites: [site, ...more], world: site.world, receipts: site.receipts, requests: site.requests, answer, error, check, metric: (name, value) => { metrics[name] = value; }, folder }); } catch (e) { check(T.judgeOK, false, String(e.message ?? e)); }
   for (const one of [site, ...more]) { if (one.errors?.length) check(T.siteOK, false, one.errors[0].slice(0, 300)); await one.close(); }
-  return { lang, scenario: scenario.id, job: scenario.job, arm: name, seed, ok: !error && checks.length > 0 && checks.every(c => c.ok), ms, checks, metrics: { ...metrics, requests: site.requests.length }, used, ...(error ? { error } : {}), ...(site.faultLog?.length ? { faults: site.faultLog.length } : {}), ...(scenario.known ? { known: scenario.known } : {}) };
+  const evidence = scenario.trace ? {
+    events: site.receipts.map(({ type, at }) => ({ type, at })),
+    failure: site.errors?.length ? 'site' : error !== undefined ? 'driver'
+      : checks.some(c => c.name === T.judgeOK && !c.ok) ? 'judge' : null,
+  } : {};
+  return { lang, scenario: scenario.id, job: scenario.job, arm: name, seed, ok: error === undefined && checks.length > 0 && checks.every(c => c.ok), ms, checks, metrics: { ...metrics, requests: site.requests.length }, used, ...evidence, ...(error !== undefined ? { error } : {}), ...(site.faultLog?.length ? { faults: site.faultLog.length } : {}), ...(scenario.known ? { known: scenario.known } : {}) };
 }
 async function main() {
   const { values: o } = parseArgs({ options: { arms: { type: 'string', default: 'waymark' }, only: { type: 'string', default: '' }, reps: { type: 'string', default: '1' }, seed: { type: 'string', default: '1' }, parallel: { type: 'string', default: '1' }, release: { type: 'string', default: process.env.WAYMARK_RELEASE ?? '' }, out: { type: 'string', default: join(here, '..', 'out', 'work-latest') }, headed: { type: 'boolean', default: false }, list: { type: 'boolean', default: false } } });

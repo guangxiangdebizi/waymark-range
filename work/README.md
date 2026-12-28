@@ -2,6 +2,8 @@
 
 # Work range
 
+For a frozen, resumable plan with device and timing factors, adaptive follow-ups and build comparisons, use [campaigns](CAMPAIGNS.md). The original runner below still accepts individual jobs, including `--only timeline,handoff`.
+
 Does a browser agent finish a job correctly, once, and without an unwanted side effect? These tests use made-up sites on loopback. A seed determines their records. A judge checks the answer, the requests and what the site accepted. The drivers run fixed steps without a language model. See the [design](DESIGN.md) and [browser measurements](../README.md).
 
 ## Choose a language

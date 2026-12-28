@@ -15,6 +15,8 @@
 
 </div>
 
+**New on main:** [Run a time-aware campaign](work/CAMPAIGNS.md) to test a return visit before, at or after expiry. Compare builds on the same jobs and separate failure-triggered runs from held-out seeds. [Try the local verification study](study/README.md) to compare visual and text exercises with fixed or adaptive guidance. [Methods and evidence limits](docs/experiments.md).
+
 For browser developers, agent authors and researchers. Run a site you own to find out what a page can observe about a browser and its operator. Compare an automated browser with ordinary Chrome on the same computer. Then check whether the agent can finish a job on a made-up site with a known answer.
 
 **Use only systems you own and invite only people who agree to take part.** Keep links, recordings and reports private. Pages, tasks and reports are in English. Set `RANGE_LANG=zh` for Chinese.

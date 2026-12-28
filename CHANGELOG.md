@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- Add 12 quote-revisit jobs and six draft-interruption jobs for Waymark and Playwright. Check the decision, state transition, requests and actual writes separately.
+- Add [campaigns](work/CAMPAIGNS.md) with configurable factors, frozen baselines, failure-triggered follow-ups, held-out seeds and matched build comparisons.
+- Add a separate [local usability study](study/README.md) with picture and word-list formats, adaptive guidance, optional timing, withdrawal and offline analysis. It shares no records with the arena.
+- Add bilingual keyboard and touch checks. The arena recording contract and consent version are unchanged.
+
 ## 0.5.0
 
 First public release. The arena, analyzer, comparison loop and work range now ship together.
