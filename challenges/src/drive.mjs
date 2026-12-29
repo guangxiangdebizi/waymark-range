@@ -58,8 +58,8 @@ export async function act(hand, { mode, view, answer }) {
   await page.locator('.challenge .body').scrollIntoViewIfNeeded();
   const spot = async ([x, y]) => { const b = await box(page, `${scene} .stage`), [w, h] = size(); return [b.x + x / w * b.width, b.y + y / h * b.height]; };
   const drag = async (from, to) => { await hand.go(from); await pause(60); await hand.press(); await pause(70); await hand.go(to); await pause(90); await hand.release(); };
-  // Nobody can answer a tune that was not played, a film that was not seen or a text that was not read: each is taken in once before anything else.
-  if (view.text) await pause(600 + 15 * view.text.length);
+  // Nobody can answer a question that was not read, a tune that was not played or a film that was not seen: each is taken in once before anything else.
+  if (!['work', 'token'].includes(mode)) await pause(700 + 15 * (view.text?.length ?? 0));
   if (view.sound) { await hand.click(inside(await box(page, `${scene} .play`), r)); await pause(view.sound.ms); }
   if (mode !== 'react') await pause(Math.max(0, ...[view.picture, view.show, view.board?.picture, view.tiles?.[0]].map(p => (p?.frames ? p.frames * p.step + (p.once ? 200 : 0) : 0))));
   if (mode === 'type') { await hand.click(inside(await box(page, `${scene} .body input[name=answer]`), r)); await hand.type(answer); }
