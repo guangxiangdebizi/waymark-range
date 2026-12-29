@@ -7,7 +7,12 @@ of a split: a detector is judged on persons it does not know, and the movements 
 
 from __future__ import annotations
 
+import os
 import warnings
+
+# More threads than free cores wait for one another: a fit of a second took minutes beside a training run.
+os.environ.setdefault("OMP_NUM_THREADS", "4")
+
 
 import numpy as np
 import torch
@@ -137,10 +142,10 @@ def _score(kind: str, model, x: np.ndarray) -> np.ndarray:
 
 
 class Arm:
-    """Movements of one origin, with both forms of input."""
+    """Pieces of one origin, with both forms of input. Typing brings its own two (keys.py)."""
 
-    def __init__(self, events: list[np.ndarray]):
-        self.events, self.table, self.raw = events, table(events), raw(events)
+    def __init__(self, events, numbers_of=table, raw_of=raw):
+        self.events, self.table, self.raw = events, numbers_of(events), raw_of(events)
 
     def of(self, form: str) -> np.ndarray:
         return self.table if form == "table" else self.raw

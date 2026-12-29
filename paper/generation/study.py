@@ -7,6 +7,7 @@
     python study.py judge   --people P --out O                                  detectors taught anew for every arm
     python study.py paths   --people P --out O                                  then: node replay.mjs --paths O/paths.jsonl --out O/seen.jsonl
     python study.py judge   --people P --out O --moves O/seen.jsonl --tag browser
+    python study.py bank    --people P --out O                                  for challenges/run.mjs --motions bank:O/banks/<arm>.json
     python study.py sealed  --people P --out O --milestone <name>               once: people nobody has used
 
 `move` and `judge` never read the people who taught the generators, except for the arm that replays them and the check for copies.
@@ -46,7 +47,7 @@ def teach(o) -> None:
     began = time.time()
     net, log = models.teach(o.arm, encode(people.course, people.ms), people.way.condition(), steps=steps, seed=o.seed + o.round, start=start)
     (o.out / "models").mkdir(parents=True, exist_ok=True)
-    about = {"arm": name, "steps": steps, "seed": o.seed + o.round, "people": int(len(np.unique(people.person))), "movements": len(people), "seconds": round(time.time() - began, 1)}
+    about = {"arm": name, "steps": steps, "seed": o.seed + o.round, "people": int(len(np.unique(people.person))), "movements": len(people), "seconds": round(time.time() - began, 1), **models.MACHINE}
     models.save(net, o.out / "models" / f"{name}.pt", about)
     (o.out / "models" / f"{name}.json").write_text(json.dumps({**about, "log": log}, indent=1) + "\n", encoding="utf8")
     print(json.dumps(about))
@@ -58,7 +59,8 @@ def nearest(courses: np.ndarray, ms: np.ndarray, known: np.ndarray, known_ms: np
     device = "cuda" if torch.cuda.is_available() else "cpu"
     flat = lambda c, t: torch.tensor(np.concatenate([c.reshape(len(c), -1) / np.sqrt(c.shape[1]), np.log(t)[:, None]], 1), dtype=torch.float32, device=device)
     a, b = flat(courses, ms), flat(known, known_ms)
-    return torch.cat([torch.cdist(a[i:i + 1024], b).amin(1) for i in range(0, len(a), 1024)]).cpu().numpy()
+    # Not by matrix products: with their reduced precision (models.py) small distances came out as nothing.
+    return torch.cat([torch.cdist(a[i:i + 1024], b, compute_mode="donot_use_mm_for_euclid_dist").amin(1) for i in range(0, len(a), 1024)]).cpu().numpy()
 
 
 def make(o, side: str, milestone: str | None = None) -> tuple[People, np.ndarray, dict[str, tuple[np.ndarray, np.ndarray]]]:
@@ -75,7 +77,14 @@ def make(o, side: str, milestone: str | None = None) -> tuple[People, np.ndarray
     if learned(o.out):
         import models
         for k, (name, path) in enumerate(learned(o.out).items()):
-            arms[name] = models.draw(models.read(path), way, seed=o.seed * 1000 + k)
+            net = models.read(path)
+            arms[name] = models.draw(net, way, seed=o.seed * 1000 + k)
+            # Teaching with critics needs few steps from noise to a movement, and few steps cost quality. The same number of steps
+            # for both is the fair comparison: `flow short` beside the adversarial arms, and their long form beside `flow`.
+            if name == "flow":
+                arms["flow short"] = models.draw(net, way, seed=o.seed * 1000 + k, steps=models.STEPS_OF["adversarial"])
+            elif name.startswith("adversarial"):
+                arms[f"{name} long"] = models.draw(net, way, seed=o.seed * 1000 + k, steps=models.STEPS_OF["flow"])
     return people, rows, arms
 
 
@@ -122,6 +131,18 @@ def paths(o) -> None:
     with (o.out / "paths.jsonl").open("w", encoding="utf8") as f:
         f.writelines(json.dumps(out[i]) + "\n" for i in rng.permutation(len(out)))
     print(f"{len(out)} movements of {len(arms)} arms, {sum(r['points'][-1][0] for r in out) / 60000:.0f} minutes one after another")
+
+
+def bank(o) -> None:
+    """Each arm's movements for the driver of the challenge range (challenges/run.mjs --motions bank:<file>): course, distance, time."""
+    people, rows, arms = make(o, "detector")
+    way = people.way[rows]
+    pick = np.random.default_rng([o.seed, 6]).permutation(len(rows))[:2000]
+    (o.out / "banks").mkdir(exist_ok=True)
+    for name, (xy, ms) in arms.items():
+        moves = [{"d": round(float(way.distance[i]), 1), "ms": round(float(ms[i]), 1), "course": np.round(course_of(np.linspace(0, ms[i], xy.shape[1]), xy[i])[0], 4).tolist()} for i in pick]
+        (o.out / "banks" / f"{name.replace(' ', '-')}.json").write_text(json.dumps(moves), encoding="utf8")
+    print(f"{len(arms)} banks of {len(pick)}")
 
 
 def replayed(file: Path) -> tuple[np.ndarray, np.ndarray, dict[str, list[np.ndarray]]]:
@@ -234,7 +255,7 @@ def sealed(o) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("step", choices=["teach", "move", "judge", "paths", "sealed"])
+    parser.add_argument("step", choices=["teach", "move", "judge", "paths", "bank", "sealed"])
     parser.add_argument("--people", type=Path, required=True)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--arm", choices=list(STEPS))
@@ -249,7 +270,7 @@ def main() -> None:
     parser.add_argument("--milestone", help="why the sealed people are opened")
     o = parser.parse_args()
     o.out.mkdir(parents=True, exist_ok=True)
-    {"teach": teach, "move": move, "judge": judge_all, "paths": paths, "sealed": sealed}[o.step](o)
+    {"teach": teach, "move": move, "judge": judge_all, "paths": paths, "bank": bank, "sealed": sealed}[o.step](o)
 
 
 if __name__ == "__main__":

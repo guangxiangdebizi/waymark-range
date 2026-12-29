@@ -121,3 +121,65 @@ def test_every_way_of_teaching_runs_and_its_movements_arrive(kind, tmp_path):
     a, b = models.draw(net, way, seed=4), models.draw(models.read(tmp_path / "m.pt"), way, seed=4)
     assert np.allclose(a[0], b[0], atol=1e-3) and np.allclose(a[0][:, -1], way.end, atol=.05) and np.isfinite(a[1]).all()
     assert log and all(np.isfinite(v) for row in log for v in row.values())
+
+
+def typed(n: int = 120, seed: int = 0):
+    import keys
+    r = np.random.default_rng(seed)
+    word = lambda: "".join(r.choice(list("aeiosnrtl"), r.integers(3, 8)))
+    head = ["PARTICIPANT_ID", "TEST_SECTION_ID", "SENTENCE", "USER_INPUT", "KEYSTROKE_ID", "PRESS_TIME", "RELEASE_TIME", "LETTER", "KEYCODE"]
+    files = {}
+    for p in range(n // 4):
+        lines, t0 = ["\t".join(head)], 1000
+        for section in range(4):
+            for i, c in enumerate((" ".join(word() for _ in range(14)))[:keys.KEYS + 8]):
+                t0 += int(r.lognormal(5, .4))
+                lines.append("\t".join(map(str, [p, section, "SECRET SENTENCE", "SECRET", i, t0, t0 + int(r.lognormal(4.5, .2)), c, ord(c.upper())])))
+        files[f"Keystrokes/files/{p}_keystrokes.txt"] = "\n".join(lines)
+    return files
+
+
+def test_typing_is_read_without_the_text_and_goes_there_and_back(tmp_path):
+    import zipfile
+
+    import keys
+    with zipfile.ZipFile(tmp_path / "k.zip", "w") as z:
+        for name, text in typed().items():
+            z.writestr(name, text)
+    summary = keys.read(tmp_path / "k.zip", tmp_path / "people", 1000, "salt")
+    assert summary["counted"]["used"] == 120 and summary["read"] == 30
+    kept = np.load(tmp_path / "people" / "keys.npz")
+    assert set(kept.files) == {"person", "cond", "hold", "step", "side"} and kept["cond"].shape[1:] == (keys.KEYS, len(keys.COND))
+    hold, step = keys.decode(keys.encode(kept["hold"], kept["step"]))
+    assert np.allclose(hold, kept["hold"], rtol=1e-3) and np.allclose(step, kept["step"], atol=.1)
+    a, b = keys.as_reported(kept["hold"].astype(float), kept["step"].astype(float), kept["cond"], np.random.default_rng(0))
+    assert np.all(a >= 1) and np.all(b >= 0) and np.all(a == np.rint(a))
+    same = kept["cond"][:, 1:, keys.COND.index("same key")] > 0
+    assert np.all(a[:, :-1][same] < b[:, 1:][same] + 1e-6), "the same key comes up before it goes down again"
+    assert np.abs(a - kept["hold"])[:, :-1][~same].max() <= 17, "nothing else is moved by more than one report of a keyboard"
+
+
+@pytest.mark.parametrize("kind", ["flow", "gan", "adversarial"])
+def test_typing_is_taught_by_the_same_code(kind):
+    import keys
+    r = np.random.default_rng(0)
+    cond = np.zeros((80, keys.KEYS, len(keys.COND)), np.float32)
+    cond[..., 0] = 1
+    x = keys.encode(r.lognormal(4.5, .2, cond.shape[:2]), r.lognormal(5, .4, cond.shape[:2]))
+    start = models.teach("flow", x, keys.given(cond), channel=keys.channel(), steps=2, seed=1, size=32, say=lambda *_: None)[0] if kind == "adversarial" else None
+    net, log = models.teach(kind, x, keys.given(cond), channel=keys.channel(), steps=3, seed=1, size=32, start=start, say=lambda *_: None)
+    assert net.size["steps"] == keys.KEYS and all(np.isfinite(v) for row in log for v in row.values())
+
+
+def test_critics_become_opponents():
+    """Before they counted for something: critics that are right about half of the pairs teach nothing, and the run looked fine."""
+    import torch
+    way, xy, ms, _ = bodies(600)
+    x = encode(np.stack([course_of(np.linspace(0, t, LENGTH), p)[0] for p, t in zip(xy, ms)]), ms)
+    given = models.Given.of(way.condition())
+    people, net = torch.tensor(x, device=models.DEVICE), models.POINTER.net().to(models.DEVICE)
+    _, log = models.teach("adversarial", x, given, steps=150, seed=3, size=64, start=net, say=lambda *_: None)
+    assert log[0]["critics_right"] > .9, "an untaught generator is easy to tell"
+    seen = models.tidy(people[:100], given[:100])
+    step = torch.sinh(seen[..., :2] * 2.5) * .004
+    assert torch.allclose(step.sum(1), step.new_tensor([1.0, 0.0]).expand(100, 2), atol=1e-3), "what critics see arrives as well"
