@@ -254,6 +254,8 @@ class Runs(Folder):
         runner.freeze(folder, 'plain', arm)
         with self.assertRaises(FileExistsError):
             runner.freeze(folder, 'plain', arm)
+        with self.assertRaisesRegex(ValueError, 'this arm is fake other'):
+            runner.freeze(folder, 'named-wrong', {**arm, 'expects': {'fake': 'other'}})
         with open(arm['files'][0], 'a', encoding='utf-8') as script:
             script.write('\n# changed\n')
         with self.assertRaisesRegex(ValueError, 'component is not the frozen one'):

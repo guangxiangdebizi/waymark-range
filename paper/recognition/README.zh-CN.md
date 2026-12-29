@@ -40,7 +40,7 @@ python -m unittest discover -s paper/recognition
 
 ## 组件
 
-组件清单在 [`arms.json`](arms.json)，也可用 `--arms` 换一份。能逐行读写 JSON 的命令都可以接入：
+组件清单在 [`arms.json`](arms.json)，也可用 `--arms` 换一份。可用 `expects` 写明版本，版本不符就不能以这个名字冻结。能逐行读写 JSON 的命令都可以接入：
 
 ```text
 → {"id": "hello", "op": "hello"}                          ← {"id": "hello", "build": {...}}

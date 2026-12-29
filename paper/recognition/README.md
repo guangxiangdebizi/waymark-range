@@ -40,7 +40,7 @@ Change a level or a truth after a result and it is another experiment: raise `tr
 
 ## Components
 
-[`arms.json`](arms.json) lists them; `--arms FILE` takes another list. A component is any command that reads and writes lines of JSON:
+[`arms.json`](arms.json) lists them; `--arms FILE` takes another list. An arm may name the version it `expects`; another one is not frozen under its name. A component is any command that reads and writes lines of JSON:
 
 ```text
 → {"id": "hello", "op": "hello"}                          ← {"id": "hello", "build": {...}}

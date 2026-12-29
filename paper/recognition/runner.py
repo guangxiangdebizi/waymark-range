@@ -102,10 +102,13 @@ def load_arms(path, places):
     """The registry with its places filled in. The unfilled command goes into the build, so a folder's name does not."""
     arms = json.loads(Path(path).read_text(encoding='utf-8'))
     fill = lambda text: text.format(**places)
-    return {name: {'role': arm['role'], 'template': arm['command'], 'command': [fill(part) for part in arm['command']], 'files': [Path(fill(f)) for f in arm.get('files', [])]} for name, arm in arms.items()}
+    return {name: {'role': arm['role'], 'expects': arm.get('expects', {}), 'template': arm['command'], 'command': [fill(part) for part in arm['command']], 'files': [Path(fill(f)) for f in arm.get('files', [])]} for name, arm in arms.items()}
 
 
 def build_of(arm, said):
+    for what, wanted in arm.get('expects', {}).items():
+        if (said or {}).get(what) != wanted:
+            raise ValueError(f'this arm is {what} {wanted}, and the component says {(said or {}).get(what)}')
     parts = {'command': arm['template'], 'files': {f.name: file_sha(f) for f in arm['files']}, 'said': said}
     return sha(canonical(parts))[:32], parts
 

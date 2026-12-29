@@ -133,7 +133,7 @@ def summarise(folder):
     return {
         'schema': 'range-e5b-summary/1', 'scope': 'Local recognition of pictures made for this measurement. Not an estimate of how often any site would be passed.',
         'set': {**held.note, 'digest': held.digest},
-        'arms': {name: {'role': arm['frozen']['role'], 'component_build': arm['frozen']['component_build'], 'resultsOfThisSetExisted': arm['frozen']['resultsOfThisSetExisted'], 'ledger': arm['ledger'], 'tornLines': arm['torn'], 'gapOffsetPx': arm['offsets'],
+        'arms': {name: {'role': arm['frozen']['role'], 'component_build': arm['frozen']['component_build'], 'harness': arm['frozen']['harness'], 'frozenAt': arm['frozen']['frozenAt'], 'resultsOfThisSetExisted': arm['frozen']['resultsOfThisSetExisted'], 'ledger': arm['ledger'], 'tornLines': arm['torn'], 'gapOffsetPx': arm['offsets'],
                         'rows': [{'kind': kind, 'by': by, 'of': of, **tally(found)} for kind, by, of, found in slices(arm['found'])]} for name, arm in arms.items()},
         'pairs': [{'first': a, 'second': b, 'kinds': compare(arms[a]['found'], arms[b]['found'])} for i, a in enumerate(names) for b in names[i + 1:]],
     }
