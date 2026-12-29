@@ -30,7 +30,7 @@ SELDOM = 4
 torch.backends.cuda.matmul.allow_tf32 = True
 # Half precision only where the card has bf16 itself. Older cards (a V100) can imitate it, which is slower than full precision.
 HALF = DEVICE == "cuda" and torch.cuda.is_bf16_supported(including_emulation=False)
-MACHINE = {"device": torch.cuda.get_device_name() if DEVICE == "cuda" else "cpu", "precision": "bf16" if HALF else "full", "torch": torch.__version__}
+MACHINE = {"device": torch.cuda.get_device_name() if DEVICE == "cuda" else "cpu", "precision": "bf16" if HALF else "full", "torch": str(torch.__version__)}
 
 
 class Given:

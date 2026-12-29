@@ -183,3 +183,13 @@ def test_critics_become_opponents():
     seen = models.tidy(people[:100], given[:100])
     step = torch.sinh(seen[..., :2] * 2.5) * .004
     assert torch.allclose(step.sum(1), step.new_tensor([1.0, 0.0]).expand(100, 2), atol=1e-3), "what critics see arrives as well"
+
+
+def test_a_model_and_its_notes_are_read_back(tmp_path):
+    """Reading is limited to plain values. A note that is not one was accepted when saving, and refused an hour of training later."""
+    import torch
+    net = models.POINTER.net().to(models.DEVICE)
+    net.kind = "flow"
+    models.save(net, tmp_path / "flow.pt", {"arm": "flow", **models.MACHINE})
+    again = models.read(tmp_path / "flow.pt")
+    assert again.kind == "flow" and all(torch.equal(a, b) for a, b in zip(net.parameters(), again.parameters()))

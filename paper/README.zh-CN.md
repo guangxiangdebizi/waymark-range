@@ -9,21 +9,24 @@
 | E1：哪种页面表示保留了任务事实？ | [跨版本复算](representation/README.zh-CN.md) | 分别测正文、完整快照、补读，分开按页面等权与总量计算，核对事实和缺测。六个静态页面不能推算账单。 |
 | E1b：把相同字段一起读取会改变什么？ | [运行配对业务实验](traffic/README.zh-CN.md) | 三种读取方式，真实浏览器调用，站点判定和数据必须一致。换种子复验。只测工具交互，不评判模型规划。 |
 | E2：成功一次要花多少钱？ | [冻结全量计划和核算证据](ablation/README.zh-CN.md) | 原生排程、独立对照计划、统计注册和参考费用复核。真实执行仍需适配器、独立账本与模型服务。 |
+| E4：生成的动作能不能冒充人手，能冒充多久？ | [双方轮流学习](generation/README.zh-CN.md) | 指针和打字，来自公开录制数据；人分成三组；同一个网络分别用流匹配、GAN 和对抗微调来教；每一组都由重新训练的五种检测器里最强的那种评判。只覆盖几秒长的动作，不是整段会话。 |
 | E5a：能否分清一次性验证码和人机核验？ | [Waymark 自带基准](https://github.com/guangxiangdebizi/waymark-browser/tree/main/benchmarks/challenge) | 400 个生成页面，英、中、德、日四种语言。方案要求的西班牙语和双人标注尚缺。 |
 | E5b：本地识别器第一次答得对吗？ | [绘制、冻结、只问一次、计数](recognition/README.zh-CN.md) | 900 张自绘图片：整串字符、单处缺口、有序对象，各三种制图方法、五个难度。全程离线，不推算任何网站。 |
+| E5b 扩展：从题目到回执，断在哪一步？ | [验证题靶场](../challenges/README.zh-CN.md) | KINDS 种题型、五级难度、外观会变。答案、手、节奏和令牌各算一层。模型和真人可做同一套冻结题。尚未测过任何真人或模型。 |
 | E5c：中断后能否正确恢复或停止？ | [核对中断结果](interruptions/README.zh-CN.md) | 100 个观察位，需先在本地规范化观测。正确停止和任务完成分开统计。 |
 | E6：长期运行是否稳定？ | [长稳采集与复核](reliability/README.zh-CN.md) | 4 个连续 72 小时轮次，逐分钟采样并核对实际时长。诊断、空档和断点不能拼成完整轮次。 |
 | E7：获准的真实业务完成率如何？ | [现场观察与对照](field/README.zh-CN.md) | 分开统计 28 天总体、延长期、自然案例、演练及配对复刻。需独立授权的源端分母与回执。 |
 
-上述结果不能代替工作区隔离（E3）、人群行为或生成模型（E4）、短时负载与故障矩阵，以及真实基准执行。[验证体验研究](../study/README.zh-CN.md)单独衡量使用体验，不计入这些实验。
+上述结果不能代替工作区隔离（E3）、E4 中的触屏与整段会话行为、短时负载与故障矩阵，以及真实基准执行。[验证体验研究](../study/README.zh-CN.md)单独衡量使用体验，不计入这些实验。
 
 ## 本地起步
 
-使用 Node 22.13 或更高版本，E5b 另需 Python 3.11 和[所列依赖](recognition/requirements.txt)。下面的命令不调用模型。需要可信 Waymark 开发环境的项目见各自说明。
+使用 Node 22.13 或更高版本，E4 和 E5b 另需 Python 3.11，依赖见 [E4](generation/requirements.txt) 和 [E5b](recognition/requirements.txt)。下面的命令不调用模型。需要可信 Waymark 开发环境的项目见各自说明。
 
 ```powershell
 node --test "paper/*/*.test.mjs"
 python -m unittest discover -s paper/recognition
+python -m pytest -q paper/generation/test_generation.py
 node paper/interruptions/cli.mjs plan
 node paper/reliability/cli.mjs plan
 node paper/field/cli.mjs --plan paper/field/plan.json
