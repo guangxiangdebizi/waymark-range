@@ -111,6 +111,35 @@ def test_detectors_find_a_jump_and_nothing_between_two_drawings_of_the_same():
     assert all(len(set(fold[person == p])) == 1 for p in range(30))
 
 
+def test_a_challenge_is_cut_into_movements_and_judged_by_kinds_it_was_not_taught_on(tmp_path):
+    import json
+
+    import study
+    trace = [[100, "m", 10, 10, True], [116, "m", 20.4, 10, True], [130, "d", 21, 10, True], [180, "u", 21, 10, True], [400, "d", 21, 10, True], [420, "m", 60, 12, True], [440, "u", 80, 12, True], [500, "k", 0, 0, True]]
+    first, held = study.pieces(trace)
+    assert first.tolist() == [[0, 10, 10], [17, 10, 10], [33, 20, 10], [47, 21, 10]], "it set off one frame before the first event"
+    assert held[0].tolist() == [0, 21, 10] and held[-1, 1:].tolist() == [80, 12], "a drag sets off from where it was pressed"
+    assert len(study.pieces(trace, held=False)) == 1
+    way, xy, ms, _ = bodies(400)
+    arms = {"bank:people": (xy, ms), "bank:people-again": (xy, ms), "straight": rules.straight(way, np.random.default_rng(3))}
+    lines = []
+    for a, (name, (pixels, times)) in enumerate(arms.items()):
+        for q, events in enumerate(as_seen(pixels, times, way.frame, np.random.default_rng([7, a]))):
+            told = [[float(t), "m", float(x), float(y), True] for t, x, y in events[:-1]] + [[float(events[-1, 0]), "d", float(events[-1, 1]), float(events[-1, 2]), True]]
+            row = {"family": f"kind-{q % 20}", "mode": "point", "level": 1, "seed": q, "epoch": 0, "part": q % 20 % 5, "motion": name, "how": "solve", "touch": False, "trace": told}
+            lines.append(json.dumps(row))
+    file = tmp_path / "traces.jsonl"
+    file.write_text("\n".join([*lines, json.dumps({**json.loads(lines[0]), "seed": 999})]) + "\n", encoding="utf8")
+    kind, question, part, moves = study.challenged(file)
+    assert len(kind) == 400 and set(moves) == {"people", "people-again", "straight"} and all(len(set(part[kind == k])) == 1 for k in range(20)), "what one hand alone did is left out"
+    rows, _ = study.verdicts(kind, question, moves, ["people-again", "straight"], 0, say=lambda *_: None, part=part)
+    best = lambda arm: max(r["auc"] for r in rows if r["taught_on"] == arm == r["shown"] and r["unit"] == "movement" and r["detector"] != "people only")
+    assert best("straight") > .95 and best("people-again") < .62
+    file.write_text(json.dumps({**json.loads(lines[0]), "part": 4}) + "\n" + lines[20] + "\n", encoding="utf8")
+    with pytest.raises(ValueError, match="two parts"):
+        study.challenged(file)
+
+
 @pytest.mark.parametrize("kind", ["flow", "gan", "adversarial"])
 def test_every_way_of_teaching_runs_and_its_movements_arrive(kind, tmp_path):
     way, xy, ms, _ = bodies(200)

@@ -12,9 +12,10 @@ export const MOTIONS = {
   straight: (a, b) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.max(6, Math.round(d / 8)); return { points: Array.from({ length: n }, (_, i) => [a[0] + (b[0] - a[0]) * (i + 1) / n, a[1] + (b[1] - a[1]) * (i + 1) / n]), ms: 120 + d }; },
   curve: (a, b, r) => { const d = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, ms = 180 + 130 * Math.log2(d / 24 + 1) * (1 + .15 * normal(r)), n = Math.max(8, Math.round(ms / 8)), bow = (r.next() - .5) * .16 * d, nx = -(b[1] - a[1]) / d, ny = (b[0] - a[0]) / d; return { points: Array.from({ length: n }, (_, i) => { const t = (i + 1) / n, s = 10 * t ** 3 - 15 * t ** 4 + 6 * t ** 5, k = Math.sin(Math.PI * t) * bow; return [a[0] + (b[0] - a[0]) * s + nx * k, a[1] + (b[1] - a[1]) * s + ny * k]; }), ms }; },
 };
-/** Movements from a file, for example those of paper/generation: [{ d, course: [[along, across], ...], ms }]. The one whose way was about as long is turned and stretched to fit. */
-export function fromBank(file) {
-  const bank = JSON.parse(readFileSync(file, 'utf8')).sort((a, b) => a.d - b.d);
+/** Movements from a file, for example those of paper/generation: [{ d, course: [[along, across], ...], ms, part }]. The one whose way was about as long is turned and stretched to fit.
+ * `part`: whose movements they are, as a number. A question takes those of its own part only (src/families.mjs), if the file has parts. */
+export function fromBank(file, part = null) {
+  const all = JSON.parse(readFileSync(file, 'utf8')).sort((a, b) => a.d - b.d), bank = part !== null && all.some(m => m.part !== undefined) ? all.filter(m => m.part === part) : all; if (!bank.length) throw new RangeError(`No movements of part ${part} in this bank`);
   return (a, b, r) => { const dx = b[0] - a[0], dy = b[1] - a[1], d = Math.hypot(dx, dy); let i = bank.findIndex(m => m.d >= d); if (i < 0) i = bank.length - 1; const m = bank[Math.max(0, Math.min(bank.length - 1, i + r.int(-12, 12)))]; return { points: m.course.slice(1).map(([u, v]) => [a[0] + u * dx - v * dy, a[1] + u * dy + v * dx]), ms: m.ms }; };
 }
 

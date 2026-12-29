@@ -8,6 +8,7 @@
     python study.py paths   --people P --out O                                  then: node replay.mjs --paths O/paths.jsonl --out O/seen.jsonl
     python study.py judge   --people P --out O --moves O/seen.jsonl --tag browser
     python study.py bank    --people P --out O                                  for challenges/run.mjs --motions bank:O/banks/<arm>.json
+    python study.py judge   --out O --traces <run>/traces.jsonl --tag challenges    the hands in what that run recorded
     python study.py sealed  --people P --out O --milestone <name>               once: people nobody has used
 
 `move` and `judge` never read the people who taught the generators, except for the arm that replays them and the check for copies.
@@ -134,15 +135,60 @@ def paths(o) -> None:
 
 
 def bank(o) -> None:
-    """Each arm's movements for the driver of the challenge range (challenges/run.mjs --motions bank:<file>): course, distance, time."""
+    """Each arm's movements for the driver of the challenge range (challenges/run.mjs --motions bank:<file>): course, distance, time,
+    and in which of five parts the person is whose way it was. A kind of challenge is given movements of one part only."""
+    from detect import folds
     people, rows, arms = make(o, "detector")
-    way = people.way[rows]
-    pick = np.random.default_rng([o.seed, 6]).permutation(len(rows))[:2000]
+    way, part = people.way[rows], folds(people.person[rows], 5, o.seed)
+    order = np.random.default_rng([o.seed, 6]).permutation(len(rows))
     (o.out / "banks").mkdir(exist_ok=True)
-    for name, (xy, ms) in arms.items():
-        moves = [{"d": round(float(way.distance[i]), 1), "ms": round(float(ms[i]), 1), "course": np.round(course_of(np.linspace(0, ms[i], xy.shape[1]), xy[i])[0], 4).tolist()} for i in pick]
+    # `people again`: other movements of the same people. No detector may tell them from the first ones.
+    for name, (xy, ms) in {**arms, "people again": arms["people"]}.items():
+        pick = order[2000:4000] if name == "people again" else order[:2000]
+        moves = [{"d": round(float(way.distance[i]), 1), "ms": round(float(ms[i]), 1), "part": int(part[i]), "course": np.round(course_of(np.linspace(0, ms[i], xy.shape[1]), xy[i])[0], 4).tolist()} for i in pick]
         (o.out / "banks" / f"{name.replace(' ', '-')}.json").write_text(json.dumps(moves), encoding="utf8")
-    print(f"{len(arms)} banks of {len(pick)}")
+    print(f"{len(arms) + 1} banks of {min(2000, len(order))}")
+
+
+def pieces(trace: list, held: bool = True) -> list[np.ndarray]:
+    """What a page was told during one challenge -> its movements: what led to each press, and what was done while it was held. As in
+    the recordings the first event is the place it set off from, one frame before the pointer moved. Presses without a movement
+    before them are none. `held`: also those with the button down."""
+    out, run, last = [], [], None
+    for at, kind, x, y, *_ in trace:
+        if kind == "m":
+            run.append([at, x, y])
+        elif kind in "du":
+            if run and (held or kind == "d"):
+                points = np.array([[run[0][0] - 17, *(last or run[0][1:])], *run, [at, x, y]], dtype=np.float32)
+                points[:, 0] -= points[0, 0]
+                out.append(np.column_stack([np.rint(points[:, 0]), np.rint(points[:, 1:])]))
+            run, last = [], [x, y]
+    return out
+
+
+def challenged(file: Path) -> tuple[np.ndarray, np.ndarray, np.ndarray, dict[str, list[np.ndarray]]]:
+    """traces.jsonl of challenges/run.mjs -> kind, question and part of each movement, and every arm's movements. The hands gave the
+    same answers to the same questions; only questions that every hand has finished with as many movements are kept. A line to be
+    drawn is left out: there the way itself is the answer, and the driver goes it alike for every hand."""
+    by: dict[str, dict[tuple, list]] = {}
+    part_of: dict[str, int] = {}
+    for line in file.read_text(encoding="utf8").splitlines():
+        r = json.loads(line)
+        if r["touch"]:
+            continue  # a finger does not travel between two taps
+        if part_of.setdefault(r["family"], r["part"]) != r["part"]:
+            raise ValueError(f"{r['family']} was given movements of two parts: these runs do not belong together")
+        by.setdefault(r["motion"].removeprefix("bank:"), {})[(r["family"], r["level"], str(r["seed"]), r["epoch"], r["how"])] = pieces(r["trace"], held=r["mode"] != "trace")
+    if "people" not in by:
+        raise ValueError("Nothing to hold the hands against: run with --motions bank:<...>/people.json as well")
+    both = [q for q in sorted(set.intersection(*(set(v) for v in by.values()))) if len({len(v[q]) for v in by.values()}) == 1]
+    kinds = {k: i for i, k in enumerate(sorted(part_of))}
+    rows = [(q, i) for q in both for i in range(len(by["people"][q]))]
+    print(f"{len(both)} questions and {len(rows)} movements of each of {len(by)} hands; {len(set().union(*by.values())) - len(both)} questions not in all of them alike")
+    column = lambda of: np.array([of(q) for q, _ in rows])
+    number = {q: i for i, q in enumerate(both)}
+    return column(lambda q: kinds[q[0]]), column(number.get), column(lambda q: part_of[q[0]]), {k: [v[q][i] for q, i in rows] for k, v in by.items()}
 
 
 def replayed(file: Path) -> tuple[np.ndarray, np.ndarray, dict[str, list[np.ndarray]]]:
@@ -197,7 +243,8 @@ def shapes(arms: dict, person: np.ndarray, seed: int) -> dict:
     return out
 
 
-def verdicts(person, visit, moves, taught: list[str], seed: int, say=print) -> tuple[list[dict], dict]:
+def verdicts(person, visit, moves, taught: list[str], seed: int, say=print, part=None) -> tuple[list[dict], dict]:
+    """`person`: what the interval is over. `part`: what stays on one side of a split, if that is not the same."""
     from detect import Arm, by_visit, interval, judge
     arms = {k: Arm(v) for k, v in moves.items()}
     people, others = arms.pop("people"), arms
@@ -205,7 +252,7 @@ def verdicts(person, visit, moves, taught: list[str], seed: int, say=print) -> t
     out = []
     for name in taught:
         began = time.time()
-        scores = judge(people, person, {name: others[name]}, others, seed=seed)[name]
+        scores = judge(people, person if part is None else part, {name: others[name]}, others, seed=seed)[name]
         for kind, s in scores.items():
             for shown in others:
                 if kind == "people only" and shown != name:
@@ -238,9 +285,13 @@ def report(o, rows: list[dict], shape: dict, name: str) -> None:
 
 
 def judge_all(o) -> None:
-    person, visit, moves = replayed(o.moves) if o.moves else unpack(o.out / "moves.npz")
+    part = None
+    if o.traces:
+        person, visit, part, moves = challenged(o.traces)
+    else:
+        person, visit, moves = replayed(o.moves) if o.moves else unpack(o.out / "moves.npz")
     taught = [n for n in moves if n != "people" and (not o.only or n in o.only)]
-    rows, arms = verdicts(person, visit, moves, taught, o.seed)
+    rows, arms = verdicts(person, visit, moves, taught, o.seed, part=part)
     report(o, rows, shapes(arms, person, o.seed), f"judged{'-' + o.tag if o.tag else ''}")
 
 
@@ -256,7 +307,7 @@ def sealed(o) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("step", choices=["teach", "move", "judge", "paths", "bank", "sealed"])
-    parser.add_argument("--people", type=Path, required=True)
+    parser.add_argument("--people", type=Path, help="what people.py wrote; not needed to judge what is already recorded")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--arm", choices=list(STEPS))
     parser.add_argument("--round", type=int, default=1)
@@ -267,8 +318,11 @@ def main() -> None:
     parser.add_argument("--tag", default="", help="name of the result, for judging arms side by side")
     parser.add_argument("--visits", type=int, default=200, help="visits that go through the browser")
     parser.add_argument("--moves", type=Path, help="judge these: what replay.mjs wrote")
+    parser.add_argument("--traces", type=Path, help="judge these: what challenges/run.mjs recorded")
     parser.add_argument("--milestone", help="why the sealed people are opened")
     o = parser.parse_args()
+    if not o.people and o.step != "judge":
+        parser.error("--people is needed for this")
     o.out.mkdir(parents=True, exist_ok=True)
     {"teach": teach, "move": move, "judge": judge_all, "paths": paths, "bank": bank, "sealed": sealed}[o.step](o)
 

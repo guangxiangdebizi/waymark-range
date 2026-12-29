@@ -13,6 +13,11 @@ export const SKILLS = ['see', 'read', 'tell apart', 'find', 'count', 'compare', 
 export const LEVELS = 5;
 /** Kinds that ask something and show all it takes to answer. The others watch how a visitor behaves, or have the answer lie on another page. */
 export const ASKS = [...FAMILIES.values()].filter(f => !['silent', 'elsewhere'].includes(f.group)).map(f => f.id);
+/** All kinds in five parts, with every mode spread over them. Recorded movements are divided by the people who made them, and a kind
+ * is only ever given movements of its own part: a detector that is judged on another part than it learned from has met neither. */
+export const PARTS = 5;
+const spread = [...FAMILIES.values()].sort((a, b) => (`${a.mode} ${a.id}` < `${b.mode} ${b.id}` ? -1 : 1)).map(f => f.id);
+export const partOf = id => spread.indexOf(id) % PARTS;
 
 /**
  * One challenge from its numbers. The same family, seed, level and epoch give the same challenge to the byte. The epoch is the

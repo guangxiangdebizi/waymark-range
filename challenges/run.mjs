@@ -10,7 +10,7 @@ import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } fr
 import { basename, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
-import { FAMILIES, GROUPS, LEVELS } from './src/families.mjs';
+import { FAMILIES, GROUPS, LEVELS, PARTS, partOf } from './src/families.mjs';
 import { Hand, MOTIONS, act, fromBank } from './src/drive.mjs';
 import { challengeSite } from './server.mjs';
 import { rng } from './src/rng.mjs';
@@ -32,8 +32,8 @@ else for (let seed = 1; seed <= Number(o.seeds); seed++) for (const epoch of epo
 for (const q of asked) for (const how of o.answers.split(',')) for (const motion of o.motions.split(',')) { const key = [q.family, q.level, q.seed, q.epoch, called(how), called(motion), o.touch ? 'touch' : 'mouse', o.lang].join('|'); if (!done.has(key)) jobs.push({ key, ...q, how: called(how), motion: called(motion) }); }
 // One order for all, mixed by a seed: a computer that gets busy later must not meet one family only.
 const order = rng(`order/${o.seeds}`).shuffle(jobs), { chromium } = createRequire(new URL('../arena/package.json', import.meta.url))('playwright-core');
-const browser = await chromium.launch({ headless: !o.headed, ...(process.env.ARENA_CHROME ? { executablePath: process.env.ARENA_CHROME } : { channel: 'chrome' }) }), version = browser.version(), motions = Object.fromEntries(o.motions.split(',').map(m => [called(m), m.startsWith('bank:') ? fromBank(m.slice(5)) : MOTIONS[m]]));
-for (const [name, m] of Object.entries(motions)) if (!m) throw new RangeError(`No such motion: ${name}`);
+const browser = await chromium.launch({ headless: !o.headed, ...(process.env.ARENA_CHROME ? { executablePath: process.env.ARENA_CHROME } : { channel: 'chrome' }) }), version = browser.version(), motions = Object.fromEntries(o.motions.split(',').map(m => [called(m), Array.from({ length: PARTS }, (_, part) => (m.startsWith('bank:') ? fromBank(m.slice(5), part) : MOTIONS[m]))]));
+for (const [name, m] of Object.entries(motions)) if (!m[0]) throw new RangeError(`No such motion: ${name}`);
 const say = Object.fromEntries(Object.entries(await answers(o.answers.split(','))).map(([k, v]) => [called(k), v]));
 
 async function one(job) {
@@ -41,7 +41,7 @@ async function one(job) {
   const context = await browser.newContext({ viewport: o.touch ? { width: 390, height: 844 } : { width: 1100, height: 860 }, hasTouch: Boolean(o.touch), isMobile: Boolean(o.touch), deviceScaleFactor: o.touch ? 2 : 1, locale: o.lang === 'zh' ? 'zh-CN' : 'en-US' }), page = await context.newPage(), row = { ...job, touch: Boolean(o.touch), lang: o.lang, browser: version, at: new Date().toISOString() };
   page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error' && !/403/.test(m.text())) errors.push(m.text()); });
   try {
-    const r = rng(job.key), cdp = await context.newCDPSession(page), hand = new Hand(page, cdp, { motion: motions[job.motion], rng: r, touch: Boolean(o.touch) });
+    const r = rng(job.key), cdp = await context.newCDPSession(page), hand = new Hand(page, cdp, { motion: motions[job.motion][partOf(job.family)], rng: r, touch: Boolean(o.touch) });
     await page.goto(`${origin}/form?${new URLSearchParams({ family: job.family, level: job.level, seed: job.seed, epoch: job.epoch, lang: o.lang })}`); await page.waitForSelector('.challenge[data-ready]', { timeout: 30_000 });
     const id = await page.getAttribute('.challenge', 'data-id'), { made } = site.gate.get(id), shown = Date.now(), wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); // not innerWidth: on a phone that grows with a page that is too wide
     if (o.shots) { mkdirSync(join(out, 'shots'), { recursive: true }); await page.waitForTimeout(150); await page.locator('.challenge').screenshot({ path: join(out, 'shots', `${job.family}-${job.level}-${job.epoch}-${o.touch ? 'touch' : 'mouse'}-${o.lang}.png`) }); }
@@ -59,7 +59,7 @@ async function one(job) {
   if (errors.length) row.errors = errors; const broke = log.filter(l => l.type === 'broken'); if (broke.length) row.broken = broke[0].error.slice(0, 600);
   await context.close().catch(() => {}); await site.close(); appendFileSync(file, `${JSON.stringify(row)}\n`); return row;
 }
-const writeTrace = (job, got) => appendFileSync(join(out, 'traces.jsonl'), `${JSON.stringify({ key: job.key, family: job.family, level: job.level, motion: job.motion, how: job.how, trace: got.trace })}\n`);
+const writeTrace = (job, got) => appendFileSync(join(out, 'traces.jsonl'), `${JSON.stringify({ key: job.key, family: job.family, mode: FAMILIES.get(job.family).mode, level: job.level, seed: job.seed, epoch: job.epoch, part: partOf(job.family), motion: job.motion, how: job.how, touch: Boolean(o.touch), trace: got.trace })}\n`);
 
 let n = 0; const lanes = Array.from({ length: Number(o.parallel) }, async () => { for (;;) { const job = order.shift(); if (!job) return; const row = await one(job); n++; if (row.broken || row.errors) console.log(`${job.key}: ${row.broken ?? row.errors}`); else if (n % 50 === 0) console.log(`${n} done, ${order.length} left`); } });
 await Promise.all(lanes); await browser.close(); await say.close?.();
