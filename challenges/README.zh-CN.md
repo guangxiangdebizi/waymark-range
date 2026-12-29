@@ -19,7 +19,7 @@ node server.mjs --lang zh      # 打印一个本机地址
 
 ## 测量
 
-运行器用靶场自带的 Playwright 打开真实 Chrome 页面（先执行 `npm ci --prefix ../arena`；要换 Chrome 就设 `ARENA_CHROME`）：
+运行器用靶场自带的 Playwright 打开真实 Chrome 页面（先执行 `npm ci --prefix ../arena`；要换 Chrome 就设 `ARENA_CHROME`；如果截不了图，就设 `ARENA_CHROME_ARGS=--disable-gpu`）：
 
 ```bash
 node run.mjs --families slide-gap,pick-things --levels 1,3,5 --seeds 10 --out ../out/first

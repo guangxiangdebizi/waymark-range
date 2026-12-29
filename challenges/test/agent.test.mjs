@@ -19,17 +19,17 @@ import { onPage, wants } from '../models/agent.mjs';
 
 function body() {
   const did = [], page = { n: 0, viewportSize: () => ({ width: 1000, height: 800 }), screenshot: async () => Buffer.from(`picture ${++page.n}`), keyboard: { press: async k => did.push(['key', k]) }, mouse: { wheel: async (_x, y) => did.push(['wheel', y]) } };
-  const hand = { page, down: false, go: async p => did.push(['go', ...p]), press: async () => { hand.down = true; did.push(['press']); }, release: async () => { hand.down = false; did.push(['release']); }, click: async p => did.push(['click', ...p]), type: async t => did.push(['type', t]) };
+  const hand = { page, at: [2, 2], down: false, go: async p => did.push(['go', ...p]), press: async () => { hand.down = true; did.push(['press']); }, release: async () => { hand.down = false; did.push(['release']); }, click: async p => did.push(['click', ...p]), type: async t => did.push(['type', t]) };
   return { page, hand, did };
 }
 const text = shot => Buffer.from(shot, 'base64').toString();
 
 test('it sees the page, does one thing, and sees it again; what cannot be done is said and costs a turn', async () => {
-  const { page, hand, did } = body(), heard = [], plan = [{ do: 'click', at: [10, 20] }, { do: 'fly' }, { do: 'click', at: ['x', 1] }, { do: 'release' }, { do: 'watch', ms: 300, every: 100 }, { do: 'drag', along: [[1, 1], [5, 5], [9, 9]] }, { do: 'type', text: 'AB', at: [3, 4] }, { do: 'key', key: 'Enter' }, { do: 'key', key: 'F5' }, { do: 'hold', at: [7, 7], ms: 20 }, { do: 'scroll', by: 50 }];
+  const { page, hand, did } = body(), heard = [], plan = [{ do: 'click', at: [10, 20] }, { do: 'fly' }, { do: 'click', at: ['x', 1] }, { do: 'release' }, { do: 'watch', ms: 300, every: 100 }, { do: 'drag', along: [[1, 1], [5, 5], [9, 9]] }, { do: 'drag', along: [null, [6, 6]] }, { do: 'type', text: 'AB', at: [3, 4] }, { do: 'key', key: 'Enter' }, { do: 'key', key: 'F5' }, { do: 'hold', at: [7, 7], ms: 20 }, { do: 'scroll', by: 50 }];
   const got = await live({ page, hand, say: async t => { heard.push(t); return plan[t.step - 1]; }, over: () => did.some(d => d[0] === 'wheel'), steps: 20 });
-  assert.deepEqual({ steps: got.steps, ended: got.ended }, { steps: 11, ended: 'over' });
-  assert.deepEqual(did, [['click', 10, 20], ['go', 1, 1], ['press'], ['go', 5, 5], ['go', 9, 9], ['release'], ['click', 3, 4], ['type', 'AB'], ['key', 'Enter'], ['go', 7, 7], ['press'], ['release'], ['wheel', 50]]);
-  assert.deepEqual(heard.map(t => t.note), [null, null, 'There is no "fly"', 'A position is [x, y]', 'Nothing is held', null, null, null, null, 'Not a key it may press', null]);
+  assert.deepEqual({ steps: got.steps, ended: got.ended }, { steps: 12, ended: 'over' });
+  assert.deepEqual(did, [['click', 10, 20], ['go', 1, 1], ['press'], ['go', 5, 5], ['go', 9, 9], ['release'], ['go', 2, 2], ['press'], ['go', 6, 6], ['release'], ['click', 3, 4], ['type', 'AB'], ['key', 'Enter'], ['go', 7, 7], ['press'], ['release'], ['wheel', 50]]);
+  assert.deepEqual(heard.map(t => t.note), [null, null, 'There is no "fly"', 'A position is [x, y]', 'Nothing is held', null, null, null, null, null, 'Not a key it may press', null]);
   assert.equal(new Set(heard.map(t => t.visit)).size, 1); assert.deepEqual([heard[0].width, heard[0].height, text(heard[0].shots[0]), text(heard[1].shots[0])], [1000, 800, 'picture 1', 'picture 2']);
   assert.equal(heard[5].shots.length, 3); assert.equal(heard[5].at.length, 3); assert.ok(heard[5].at[2] >= 195); assert.ok(!JSON.stringify({ ...heard[0], shots: [] }).includes('seed'));
 });
@@ -42,13 +42,14 @@ test('acts are understood in our form and in those that models for computers wer
     ['I could say {"do": "wait", "ms": 5} but {"do": "click", "at": [500, 250]}', { do: 'click', at: [500, 250] }],
     ['Thinking.\n<tool_call>\n{"name": "computer_use", "arguments": {"action": "left_click", "coordinate": [500, 411]}}\n</tool_call>', { do: 'click', at: [500, 411] }],
     ['<tool_call>{"name":"computer_use","arguments":{"action":"left_click_drag","start_coordinate":[1,2],"coordinate":[3,4]}}</tool_call>', { do: 'drag', along: [[1, 2], [3, 4]] }],
+    ['{"name":"computer_use","arguments":{"action":"left_click_drag","coordinate":[3,4]}}', { do: 'drag', along: [null, [3, 4]] }], ['{"action_type":"keyboard_enter"}', { do: 'key', key: 'Enter' }], ['{"action_type":"navigate_back"}', { do: 'navigate_back' }],
     ['<tool_call>{"action_type": "click", "coordinate": [500, 411]}</tool_call>', { do: 'click', at: [500, 411] }],
     ['{"action_type": "input_text", "text": "K7", "coordinate": [5, 6]}', { do: 'type', text: 'K7', at: [5, 6] }],
     ['{"name":"computer_use","arguments":{"action":"key","keys":["Enter"]}}', { do: 'key', key: 'Enter' }],
     ['{"name":"computer_use","arguments":{"action":"wait","time":2}}', { do: 'wait', ms: 2000 }],
     ['{"name":"computer_use","arguments":{"action":"terminate","status":"failure"}}', { do: 'give up' }],
     ['I am not sure.', null], ['{"colour": "red"}', null], ['', null]]) assert.deepEqual(wants(said), want, said);
-  assert.deepEqual(onPage({ do: 'click', at: [500, 250] }, { width: 1100, height: 860 }), { do: 'click', at: [550, 215] }); assert.deepEqual(onPage({ do: 'drag', along: [[0, 0], [1000, 1000]] }, { width: 100, height: 50 }).along, [[0, 0], [100, 50]]);
+  assert.deepEqual(onPage({ do: 'click', at: [500, 250] }, { width: 1100, height: 860 }), { do: 'click', at: [550, 215] }); assert.deepEqual(onPage({ do: 'drag', along: [[0, 0], [1000, 1000]] }, { width: 100, height: 50 }).along, [[0, 0], [100, 50]]); assert.deepEqual(onPage({ do: 'drag', along: [null, [500, 500]] }, { width: 100, height: 50 }).along, [null, [50, 25]]);
 });
 test('as a program: it remembers what was done, and only the latest pictures, those of one turn together', async t => {
   const seen = [], server = createServer(async (req, res) => { let b = ''; for await (const c of req) b += c; seen.push(JSON.parse(b).messages); res.end(JSON.stringify({ choices: [{ message: { content: seen.length === 4 ? '{"do": "watch", "ms": 300, "every": 100}' : seen.length < 6 ? `{"do": "click", "at": [${seen.length}00, 500]}` : 'Hm.' } }] })); }); server.listen(0, '127.0.0.1'); await once(server, 'listening'); t.after(() => server.close());

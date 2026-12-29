@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 
 export const until = async (at, clock = () => performance.now()) => { while (at - clock() > 18) await new Promise(r => setTimeout(r, 1)); while (clock() < at) await new Promise(r => setImmediate(r)); };
 export const pause = ms => until(performance.now() + ms);
+/** Chrome as this computer has it, or as ARENA_CHROME and ARENA_CHROME_ARGS say. */
+export const launch = (chromium, more = {}) => chromium.launch({ ...more, args: (process.env.ARENA_CHROME_ARGS ?? '').split(' ').filter(Boolean), ...(process.env.ARENA_CHROME ? { executablePath: process.env.ARENA_CHROME } : { channel: 'chrome' }) });
 const normal = r => Math.sqrt(-2 * Math.log(1 - r.next())) * Math.cos(2 * Math.PI * r.next());
 
 /** Ways to move from one point to another: (from, to, r) -> { points: [[x, y], ...] at equal steps of time, ms }. */

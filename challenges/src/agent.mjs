@@ -16,8 +16,8 @@ export const DOES = {
   // A drag in parts, so that it can look before it lets go.
   press: async (hand, a) => { if (a.at) await hand.go(place(a.at)); await pause(60); await hand.press(); },
   release: hand => { if (!hand.down) throw new RangeError('Nothing is held'); return hand.release(); },
-  // Through all places in turn: two for a knob or a piece, many for a line.
-  drag: async (hand, a) => { if (!Array.isArray(a.along) || a.along.length < 2) throw new RangeError('A drag goes along at least two places'); const [from, ...rest] = a.along.map(place); await hand.go(from); await pause(60); await hand.press(); await pause(70); for (const to of rest) await hand.go(to); await pause(90); await hand.release(); },
+  // Through all places in turn: two for a knob or a piece, many for a line. No first place: from where the pointer is.
+  drag: async (hand, a) => { if (!Array.isArray(a.along) || a.along.length < 2) throw new RangeError('A drag goes along at least two places'); const from = a.along[0] === null ? hand.at : place(a.along[0]), rest = a.along.slice(1).map(place); await hand.go(from); await pause(60); await hand.press(); await pause(70); for (const to of rest) await hand.go(to); await pause(90); await hand.release(); },
   hold: async (hand, a) => { await hand.go(place(a.at)); await pause(60); await hand.press(); await pause(time(a.ms, 30_000)); await hand.release(); },
   type: async (hand, a) => { if (a.at) await hand.click(place(a.at)); await hand.type(String(a.text ?? '').slice(0, 200)); },
   key: (hand, a) => { if (!KEYS.test(a.key)) throw new RangeError('Not a key it may press'); return hand.page.keyboard.press(a.key === ' ' ? 'Space' : a.key); },

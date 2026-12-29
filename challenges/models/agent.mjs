@@ -2,10 +2,11 @@
 // MODEL_URL, MODEL_NAME, MODEL_KEY, MODEL_OPTIONS and MODEL_LOG as for models/chat.mjs. One act a turn, from pictures of the page.
 //   MODEL_SEES   how many pictures it is sent at most, the latest ones, 18 if not said; what was said and done stays. The latest
 //                turn is always whole, and a turn may have 16.
+//   MODEL_SYSTEM a file with the system prompt that a model was trained with, instead of the one below.
 // Positions go from 0 to 1000, which is how most models have learned to point. Models that were trained to use a computer say acts
 // in a form of their own; those of Fara and Sico-GUI are understood as well, because a model should fail at the challenge and not at
 // the form of it.
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, readFileSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { complete } from './chat.mjs';
@@ -34,15 +35,17 @@ export function wants(text) {
     if (typeof said.do === 'string') return said;
     const a = said.arguments && typeof said.arguments === 'object' ? said.arguments : said, name = a.action ?? a.action_type; if (typeof name !== 'string') continue;
     const at = pair(a.coordinate) ?? (pair([a.x, a.y]) || undefined), from = pair(a.start_coordinate ?? a.startCoordinate), to = pair(a.end_coordinate ?? a.endCoordinate) ?? at, ms = Number(a.duration_ms ?? (a.duration ?? a.time ?? a.seconds ?? 1) * 1000);
-    if (['left_click', 'click', 'tap', 'double_click', 'triple_click', 'right_click'].includes(name)) return { do: 'click', at };
-    if (['left_click_drag', 'drag', 'swipe'].includes(name)) return { do: 'drag', along: [from ?? at, to] };
+    if (['left_click', 'click', 'tap', 'double_tap', 'double_click', 'triple_click', 'right_click'].includes(name)) return { do: 'click', at };
+    if (['left_click_drag', 'drag', 'swipe'].includes(name)) return { do: 'drag', along: [from, to] };
     if (name === 'long_press') return { do: 'hold', at, ms };
     if (name === 'mouse_move') return { do: 'move', at };
     if (['type', 'input_text'].includes(name)) return { do: 'type', text: a.text ?? '', ...(at ? { at } : {}) };
     if (name === 'key') { const key = [a.keys ?? a.text ?? a.key].flat().at(-1); return { do: 'key', key }; }
+    if (name === 'keyboard_enter') return { do: 'key', key: 'Enter' };
     if (['scroll', 'hscroll'].includes(name)) return { do: 'scroll', by: Number(a.pixels ? -a.pixels : a.by ?? (a.direction === 'up' ? -300 : 300)) };
     if (name === 'wait') return { do: 'wait', ms };
     if (['terminate', 'status', 'ask_user_question', 'answer'].includes(name)) return { do: 'give up' };
+    return { do: name };
   }
   return null;
 }
@@ -53,7 +56,7 @@ export function onPage(act, { width, height }) {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const { MODEL_URL: url, MODEL_NAME: model, MODEL_KEY: key, MODEL_LOG: log, MODEL_OPTIONS: more = '{}', MODEL_SEES: sees = '18' } = process.env, options = JSON.parse(more), visits = new Map();
+  const { MODEL_URL: url, MODEL_NAME: model, MODEL_KEY: key, MODEL_LOG: log, MODEL_OPTIONS: more = '{}', MODEL_SEES: sees = '18', MODEL_SYSTEM: system } = process.env, options = JSON.parse(more), visits = new Map(), prompt = system ? readFileSync(system, 'utf8') : SYSTEM;
   if (!url || !model) { console.error('Set MODEL_URL and MODEL_NAME.'); process.exit(2); }
   const one = async line => {
     // Nobody says when a visit is over. No run has as many at once as are kept here.
@@ -65,7 +68,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
       if (!Array.isArray(turn.content)) break; kept += turn.content.length - 1;
       if (i && kept > Number(sees)) { turn.content = `${turn.content[0].text} (picture left out)`; kept = Infinity; }
     }
-    const messages = [{ role: 'system', content: SYSTEM }, ...turns];
+    const messages = [{ role: 'system', content: prompt }, ...turns];
     const got = await complete({ url, key, model, options, messages }), want = wants(got.said); turns.push({ role: 'assistant', content: got.said.slice(-2000) || '(nothing)' });
     // Nothing that can be done was said: that turn is lost, and it is told so.
     const act = want ? onPage(want, t) : { do: got.said.trim() ? 'something that was not said as JSON' : 'nothing' };

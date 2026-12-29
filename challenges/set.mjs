@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { ASKS, FAMILIES } from './src/families.mjs';
 import { asLine, answers, program } from './src/answers.mjs';
+import { launch } from './src/drive.mjs';
 import { People } from './src/people.mjs';
 import { onThePage, scores } from './src/scores.mjs';
 import { digest, given, lines, mark, open, sha, visits } from './src/set.mjs';
@@ -33,7 +34,7 @@ async function freeze() {
   // Seeds of their own, from the name of the set: small numbers are the ones everybody has looked at while building the range.
   for (const family of families) for (const level of numbers(o.levels)) for (const epoch of numbers(o.epochs)) for (let n = 0; n < Number(o.seeds); n++) jobs.push({ family, level, epoch, seed: `set/${o.name}/${n}` });
   const all = jobs.length, { chromium } = createRequire(new URL('../arena/package.json', import.meta.url))('playwright-core');
-  const browser = await chromium.launch(process.env.ARENA_CHROME ? { executablePath: process.env.ARENA_CHROME } : { channel: 'chrome' }), version = browser.version();
+  const browser = await launch(chromium), version = browser.version();
   await lanes(jobs, async job => {
     const site = challengeSite({ lang: o.lang }), origin = await site.listen(0), page = await browser.newPage({ viewport: { width: 1100, height: 860 }, locale: o.lang === 'zh' ? 'zh-CN' : 'en-US' });
     await page.goto(`${origin}/form?${new URLSearchParams({ ...job, lang: o.lang })}`); await page.waitForSelector('.challenge[data-ready]', { timeout: 60_000 });

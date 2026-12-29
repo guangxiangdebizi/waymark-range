@@ -19,7 +19,7 @@ The first page lists all kinds. Choose a level (1 to 5), an epoch (how challenge
 
 ## Measure
 
-The runner opens real pages in Chrome through Playwright from the arena (`npm ci --prefix ../arena`; set `ARENA_CHROME` for another Chrome):
+The runner opens real pages in Chrome through Playwright from the arena (`npm ci --prefix ../arena`; set `ARENA_CHROME` for another Chrome, and `ARENA_CHROME_ARGS=--disable-gpu` where it cannot take pictures of a page):
 
 ```bash
 node run.mjs --families slide-gap,pick-things --levels 1,3,5 --seeds 10 --out ../out/first

@@ -14,7 +14,7 @@ import { basename, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { FAMILIES, GROUPS, LEVELS, PARTS, partOf } from './src/families.mjs';
-import { Hand, MOTIONS, act, fromBank } from './src/drive.mjs';
+import { Hand, MOTIONS, act, fromBank, launch } from './src/drive.mjs';
 import { challengeSite } from './server.mjs';
 import { rng } from './src/rng.mjs';
 import { live } from './src/agent.mjs';
@@ -37,7 +37,7 @@ else for (let seed = 1; seed <= Number(o.seeds); seed++) for (const epoch of epo
 for (const q of asked) for (const how of o.answers.split(',')) for (const motion of o.motions.split(',')) { const key = [q.family, q.level, q.seed, q.epoch, called(how), called(motion), o.touch ? 'touch' : 'mouse', o.lang].join('|'); if (!done.has(key)) jobs.push({ key, ...q, how: called(how), motion: called(motion) }); }
 // One order for all, mixed by a seed: a computer that gets busy later must not meet one family only.
 const order = rng(`order/${o.seeds}`).shuffle(jobs), { chromium } = createRequire(new URL('../arena/package.json', import.meta.url))('playwright-core');
-const browser = await chromium.launch({ headless: !o.headed, ...(process.env.ARENA_CHROME ? { executablePath: process.env.ARENA_CHROME } : { channel: 'chrome' }) }), version = browser.version(), motions = Object.fromEntries(o.motions.split(',').map(m => [called(m), Array.from({ length: PARTS }, (_, part) => (m.startsWith('bank:') ? fromBank(m.slice(5), part) : MOTIONS[m]))]));
+const browser = await launch(chromium, { headless: !o.headed }), version = browser.version(), motions = Object.fromEntries(o.motions.split(',').map(m => [called(m), Array.from({ length: PARTS }, (_, part) => (m.startsWith('bank:') ? fromBank(m.slice(5), part) : MOTIONS[m]))]));
 for (const [name, m] of Object.entries(motions)) if (!m[0]) throw new RangeError(`No such motion: ${name}`);
 const say = Object.fromEntries(Object.entries(await answers(o.answers.split(','))).map(([k, v]) => [called(k), v]));
 
