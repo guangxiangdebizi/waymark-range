@@ -1,0 +1,59 @@
+# 验证题靶场
+
+[English](README.md) · [一种验证题要满足什么](DESIGN.zh-CN.md) · [靶场首页](../README.zh-CN.md)
+
+一个程序找到了缺口，把拼块拖了进去，表单还是没有提交成功。是位置不准、动作太快、轨迹露了馅，还是令牌用了两次？多数公开基准只给答案打分。这里从题目到回执逐步计分，题型很多，页面全部自制，只在自己的电脑上运行。
+
+每道题都由种子现场画出或合成。没有一道仿照某家服务商，也不连接任何服务商。这里的结果不能说明谁在真实网站上能通过多少。
+
+## 先看看
+
+需要 Node 22.13 或更高版本，不用装依赖：
+
+```bash
+cd challenges
+node server.mjs --lang zh      # 打印一个本机地址
+```
+
+首页列出全部题型。可以选难度（1 到 5）、时期（那段时间题目长什么样）和种子。`node run.mjs --list` 打印同一份清单，`node run.mjs --coverage` 把它和 Open CaptchaWorld、MCA-Bench、MirrorCAPTCHA、Next-Gen CAPTCHAs 里的题型逐项对照。
+
+## 测量
+
+运行器用靶场自带的 Playwright 打开真实 Chrome 页面（先执行 `npm ci --prefix ../arena`；要换 Chrome 就设 `ARENA_CHROME`）：
+
+```bash
+node run.mjs --families slide-gap,pick-things --levels 1,3,5 --seeds 10 --out ../out/first
+node run.mjs --answers solve,guess --seeds 5 --out ../out/bounds
+node run.mjs --touch --lang zh --epochs 0,1,2 --out ../out/phone
+```
+
+`--answers` 决定由谁来想。`solve` 知道答案，用来证明这种题做得出、判得对。`guess` 是瞎猜。`command:<程序>` 接你自己的模型：每题收到一行 JSON，里面有题目、图片和截图；它回一行答案，放弃就回 `null`。答案真值不会给它。
+
+`--motions` 决定由谁的手来动。内置 `jump`、`straight` 和 `curve`。`bank:<文件>` 使用录下的或生成的动作，例如 [paper/generation](../paper/generation/README.zh-CN.md) 的输出。**答案同样正确，只换一只手**，就能单独看出动作本身的影响。
+
+`--needs` 决定哪几层会关门，例如 `--needs known,form,right` 只看答案。不管选了哪几层，全部层次都会记录。
+
+中断后再运行会接着做。出故障的运行单独计数，不算作访问者失败。
+
+## 看结果
+
+| 列 | 含义 |
+|---|---|
+| answered right | 答案正确，不管后来怎样 |
+| gate opened | 需要的各层全部成立 |
+| form sent | 令牌被接受，网站收到了留言 |
+| right, but closed by | 有多少正确答案没通过，卡在哪一层 |
+
+`results.jsonl` 每次访问一行，含每一层的结果。`traces.jsonl` 是动作，以题框内的像素为单位，不含按了哪个键。两份文件都只留在你的电脑上。
+
+## 时间
+
+网站会变，访问者也会变：
+
+- 服务端加 `--epoch-days 7`，题目外观按日历每七天换一次。运行时用 `--epochs 0,1,2,3` 直接指定。这样就能测出只学会了旧外观的求解器，到下一个时期还剩多少本事。
+- `/form?plan=rising` 起初什么都不问，每关一次门就多要一点。`plan=adaptive` 不连续出同一种题，并按访问者的记录调整难度。`plan=fixed` 用于测量。方案带上种子，就能原样再走一遍。
+- 超时作答、令牌重复使用、拿别的会话的令牌，各算一层。
+
+## 限度
+
+难度按题目参数排序，不代表真人的感受：这里还没有测过真人。`src/behaviour.mjs` 里的规则简单而且公开；`paper/generation` 用训练出来的检测器读同一批动作。声音题用的是音调，不是人声。`solve` 答对只说明靶场自己没有毛病，不能当作任何人的成绩。
