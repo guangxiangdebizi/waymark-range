@@ -5,7 +5,7 @@
 // --answers: solve = the right answer, guess = chance, or command:<program> for a model of your own (one JSON line in, one out).
 // --motions: jump, straight, curve, or bank:<file> with recorded or generated movements.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { parseArgs } from 'node:util';
 import { FAMILIES, GROUPS, LEVELS } from './src/families.mjs';
@@ -20,12 +20,13 @@ if (o.list) { for (const g of GROUPS) for (const f of FAMILIES.values()) if (f.g
 if (o.coverage) { console.log(coverage()); process.exit(0); }
 
 const ids = o.families ? o.families.split(',') : [...FAMILIES.keys()], unknown = ids.filter(i => !FAMILIES.has(i)); if (unknown.length) throw new RangeError(`No such family: ${unknown}`);
-const levels = o.levels.split(',').map(Number), epochs = o.epochs.split(',').map(Number), out = resolve(o.out), file = join(out, 'results.jsonl'); mkdirSync(out, { recursive: true });
+/** A bank goes by the name of its file: where it lies on this computer is nobody's business and changes. */
+const called = m => (m.startsWith('bank:') ? `bank:${basename(m, '.json')}` : m), levels = o.levels.split(',').map(Number), epochs = o.epochs.split(',').map(Number), out = resolve(o.out), file = join(out, 'results.jsonl'); mkdirSync(out, { recursive: true });
 const done = new Set(existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l).key) : []), jobs = [];
-for (let seed = 1; seed <= Number(o.seeds); seed++) for (const epoch of epochs) for (const family of ids) for (const level of levels) for (const how of o.answers.split(',')) for (const motion of o.motions.split(',')) { const key = [family, level, seed, epoch, how, motion, o.touch ? 'touch' : 'mouse', o.lang].join('|'); if (!done.has(key)) jobs.push({ key, family, level, seed, epoch, how, motion }); }
+for (let seed = 1; seed <= Number(o.seeds); seed++) for (const epoch of epochs) for (const family of ids) for (const level of levels) for (const how of o.answers.split(',')) for (const motion of o.motions.split(',')) { const key = [family, level, seed, epoch, how, called(motion), o.touch ? 'touch' : 'mouse', o.lang].join('|'); if (!done.has(key)) jobs.push({ key, family, level, seed, epoch, how, motion: called(motion) }); }
 // One order for all, mixed by a seed: a computer that gets busy later must not meet one family only.
 const order = rng(`order/${o.seeds}`).shuffle(jobs), { chromium } = createRequire(new URL('../arena/package.json', import.meta.url))('playwright-core');
-const browser = await chromium.launch({ headless: !o.headed, ...(process.env.ARENA_CHROME ? { executablePath: process.env.ARENA_CHROME } : { channel: 'chrome' }) }), version = browser.version(), motions = Object.fromEntries(o.motions.split(',').map(m => [m, m.startsWith('bank:') ? fromBank(m.slice(5)) : MOTIONS[m]]));
+const browser = await chromium.launch({ headless: !o.headed, ...(process.env.ARENA_CHROME ? { executablePath: process.env.ARENA_CHROME } : { channel: 'chrome' }) }), version = browser.version(), motions = Object.fromEntries(o.motions.split(',').map(m => [called(m), m.startsWith('bank:') ? fromBank(m.slice(5)) : MOTIONS[m]]));
 for (const [name, m] of Object.entries(motions)) if (!m) throw new RangeError(`No such motion: ${name}`);
 const say = await answers(o.answers.split(','));
 
