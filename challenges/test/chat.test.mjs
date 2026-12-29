@@ -6,6 +6,7 @@ import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { onTrack } from '../src/draw-b.mjs';
 import { ASKS, FAMILIES, MODES, compose } from '../src/families.mjs';
+import { program } from '../src/answers.mjs';
 import { HOW, called, frames, meant, question, read } from '../models/chat.mjs';
 
 const row = (id, more = {}) => { const m = compose(id, { seed: 3, level: 2 }); return { id: 1, family: id, mode: m.mode, level: 2, ask: 'Do it.', view: m.view, assets: Object.fromEntries(Object.entries(m.assets).map(([k, v]) => [k, v.toString('base64')])), screenshot: 'iVBORw0KGgo=', truth: undefined, ...more, m }; };
@@ -35,4 +36,9 @@ test('what a model means is taken as that, and nothing else is made of it', () =
   for (const id of ASKS) for (const level of [1, 5]) { const m = compose(id, { seed: 5, level }), f = FAMILIES.get(id), got = meant(m.mode, m.view, say(m, f.solve(m.truth, m.view))); assert.equal(f.judge(got, m.truth, { took: 5000, trace: [], now: Date.UTC(2026, 11, 1), session: 's', id: 'i' }).right, true, `${id} ${level}`); }
   const v = { picture: { w: 320, h: 200 } }; assert.deepEqual(meant('point', v, [500, 500]), [[160, 100]]); assert.deepEqual(meant('pick', {}, 0), [0]); assert.deepEqual(meant('pick', {}, ['1', 2]), [1, 2]); assert.equal(meant('type', {}, 12), '12'); assert.equal(meant('hold', {}, '1500'), 1500); assert.equal(meant('pick', {}, null), null);
   assert.equal(meant('pick', {}, 'the first'), 'the first'); assert.deepEqual(meant('point', v, [[1, 2, 3]]), [[1, 2, 3]]); assert.deepEqual(meant('react', v, [300, 500, 500]), [[300, 160, 100]]);
+});
+test('a service that fails is reported for that question only, and the next one is asked all the same', async t => {
+  let n = 0; const server = createServer(async (req, res) => { for await (const c of req) void c; if (n++) return res.end(JSON.stringify({ choices: [{ message: { content: '{"answer": "OK"}' } }] })); res.writeHead(500); res.end('no'); }); server.listen(0, '127.0.0.1'); await once(server, 'listening'); t.after(() => server.close());
+  Object.assign(process.env, { MODEL_URL: `http://127.0.0.1:${server.address().port}`, MODEL_NAME: 'stub' }); const p = program(`"${process.execPath}" "${fileURLToPath(new URL('../models/chat.mjs', import.meta.url))}"`), { m, id, ...r } = row('read-letters');
+  await assert.rejects(p.ask(r), /answered 500/); assert.equal(await p.ask(r), 'OK'); p.close();
 });

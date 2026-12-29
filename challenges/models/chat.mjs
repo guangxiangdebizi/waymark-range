@@ -10,6 +10,8 @@
 //   One number for a list of one, or a number for its text, is taken as what it means.
 // The model gets what a visitor sees: the question and the pictures. Sounds are not sent: it says null and that counts as giving up.
 import { appendFileSync } from 'node:fs';
+import { request as http } from 'node:http';
+import { request as https } from 'node:https';
 import { createInterface } from 'node:readline';
 import { pathToFileURL } from 'node:url';
 import { inflateSync } from 'node:zlib';
@@ -75,6 +77,12 @@ export function question(row) {
   return { messages: [{ role: 'user', content }], hears: names.some(n => row.assets[n].startsWith('UklGR')) };
 }
 
+/** Asks and waits for as long as it takes. `fetch` gives up after five minutes without a word, and a model that thinks may need longer. */
+const post = (url, headers, body) => new Promise((resolve, reject) => {
+  const to = new URL(url), req = (to.protocol === 'https:' ? https : http)(to, { method: 'POST', headers: { ...headers, 'content-length': Buffer.byteLength(body) } }, res => { const parts = []; res.on('data', d => parts.push(d)); res.on('error', reject); res.on('end', () => resolve({ status: res.statusCode, text: Buffer.concat(parts).toString('utf8') })); });
+  req.on('error', reject); req.end(body);
+});
+
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const { MODEL_URL: url, MODEL_NAME: model, MODEL_KEY: key, MODEL_LOG: log, MODEL_OPTIONS: more = '{}' } = process.env, options = JSON.parse(more);
   if (!url || !model) { console.error('Set MODEL_URL and MODEL_NAME.'); process.exit(2); }
@@ -83,13 +91,13 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     const row = JSON.parse(line), { messages, hears } = question(row), began = Date.now(); let answer = null, raw = null, note = {};
     if (hears) note = { skipped: 'sound' };
     else {
-      const got = await fetch(`${url.replace(/\/$/, '')}/chat/completions`, { method: 'POST', headers: { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) }, body: JSON.stringify({ ...options, model, messages }) });
-      // An error of the service is not a wrong answer: the runner must hear of it.
-      if (!got.ok) { console.error(`The model's service answered ${got.status}`); process.exit(3); }
-      const data = await got.json(), said = data.choices?.[0]?.message?.content ?? ''; raw = read(said); answer = meant(row.mode, row.view, raw); note = { raw, said, ended: data.choices?.[0]?.finish_reason ?? null, thought: data.choices?.[0]?.message?.reasoning_content ?? null, usage: data.usage ?? null, reported: data.model ?? null };
+      const got = await post(`${url.replace(/\/$/, '')}/chat/completions`, { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) }, JSON.stringify({ ...options, model, messages }));
+      // An error of the service is not a wrong answer: whoever asks must hear of it.
+      if (got.status !== 200) throw new Error(`The model's service answered ${got.status}`);
+      const data = JSON.parse(got.text), said = data.choices?.[0]?.message?.content ?? ''; raw = read(said); answer = meant(row.mode, row.view, raw); note = { raw, said, ended: data.choices?.[0]?.finish_reason ?? null, thought: data.choices?.[0]?.message?.reasoning_content ?? null, usage: data.usage ?? null, reported: data.model ?? null };
     }
     if (log) appendFileSync(log, `${JSON.stringify({ family: row.family, level: row.level, mode: row.mode, model, options, ms: Date.now() - began, answer, ...note })}\n`);
     console.log(JSON.stringify({ id: row.id, answer }));
   };
-  for await (const line of createInterface({ input: process.stdin })) one(line).catch(error => { console.error(String(error.message ?? error)); process.exit(3); });
+  for await (const line of createInterface({ input: process.stdin })) one(line).catch(error => console.log(JSON.stringify({ id: JSON.parse(line).id, error: String(error.message ?? error) })));
 }
