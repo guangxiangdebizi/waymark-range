@@ -1,6 +1,7 @@
 // Lets a model with eyes act on the page: node run.mjs --set out/set1 --answers "acts:node models/agent.mjs" --as mymodel
 // MODEL_URL, MODEL_NAME, MODEL_KEY, MODEL_OPTIONS and MODEL_LOG as for models/chat.mjs. One act a turn, from pictures of the page.
-//   MODEL_SEES   how many of the latest turns keep their pictures, 3 if not said; what was said and done stays.
+//   MODEL_SEES   how many pictures it is sent at most, the latest ones, 18 if not said; what was said and done stays. The latest
+//                turn is always whole, and a turn may have 16.
 // Positions go from 0 to 1000, which is how most models have learned to point. Models that were trained to use a computer say acts
 // in a form of their own; those of Fara and Sico-GUI are understood as well, because a model should fail at the challenge and not at
 // the form of it.
@@ -52,7 +53,7 @@ export function onPage(act, { width, height }) {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const { MODEL_URL: url, MODEL_NAME: model, MODEL_KEY: key, MODEL_LOG: log, MODEL_OPTIONS: more = '{}', MODEL_SEES: sees = '3' } = process.env, options = JSON.parse(more), visits = new Map();
+  const { MODEL_URL: url, MODEL_NAME: model, MODEL_KEY: key, MODEL_LOG: log, MODEL_OPTIONS: more = '{}', MODEL_SEES: sees = '18' } = process.env, options = JSON.parse(more), visits = new Map();
   if (!url || !model) { console.error('Set MODEL_URL and MODEL_NAME.'); process.exit(2); }
   const one = async line => {
     // Nobody says when a visit is over. No run has as many at once as are kept here.
@@ -60,7 +61,10 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     const text = `${t.step === 1 ? `${t.task}\n\n` : ''}${t.note ? `That did not work: ${t.note}.\n` : ''}Turn ${t.step} of ${t.of}. ${t.shots.length > 1 ? `The page ${t.at.map(ms => `${ms} ms`).join(', ')} after you began to watch:` : 'The page now:'}`;
     turns.push({ role: 'user', content: [{ type: 'text', text }, ...t.shots.map(s => ({ type: 'image_url', image_url: { url: `data:image/png;base64,${s}` } }))] });
     // Old pictures go, old words stay: a page looks much the same from turn to turn, and pictures fill the memory of a model.
-    for (const old of turns.filter(x => x.role === 'user').slice(0, -Number(sees))) if (Array.isArray(old.content)) old.content = `${old.content[0].text} (picture left out)`;
+    let kept = 0; for (const [i, turn] of turns.filter(x => x.role === 'user').reverse().entries()) {
+      if (!Array.isArray(turn.content)) break; kept += turn.content.length - 1;
+      if (i && kept > Number(sees)) { turn.content = `${turn.content[0].text} (picture left out)`; kept = Infinity; }
+    }
     const messages = [{ role: 'system', content: SYSTEM }, ...turns];
     const got = await complete({ url, key, model, options, messages }), want = wants(got.said); turns.push({ role: 'assistant', content: got.said.slice(-2000) || '(nothing)' });
     // Nothing that can be done was said: that turn is lost, and it is told so.

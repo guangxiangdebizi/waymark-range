@@ -50,13 +50,14 @@ test('acts are understood in our form and in those that models for computers wer
     ['I am not sure.', null], ['{"colour": "red"}', null], ['', null]]) assert.deepEqual(wants(said), want, said);
   assert.deepEqual(onPage({ do: 'click', at: [500, 250] }, { width: 1100, height: 860 }), { do: 'click', at: [550, 215] }); assert.deepEqual(onPage({ do: 'drag', along: [[0, 0], [1000, 1000]] }, { width: 100, height: 50 }).along, [[0, 0], [100, 50]]);
 });
-test('as a program: it remembers what was done, and only the latest pictures', async t => {
-  const seen = [], server = createServer(async (req, res) => { let b = ''; for await (const c of req) b += c; seen.push(JSON.parse(b).messages); res.end(JSON.stringify({ choices: [{ message: { content: seen.length < 4 ? `{"do": "click", "at": [${seen.length}00, 500]}` : 'Hm.' } }] })); }); server.listen(0, '127.0.0.1'); await once(server, 'listening'); t.after(() => server.close());
-  Object.assign(process.env, { MODEL_URL: `http://127.0.0.1:${server.address().port}`, MODEL_NAME: 'stub', MODEL_SEES: '2' }); const p = program(`"${process.execPath}" "${fileURLToPath(new URL('../models/agent.mjs', import.meta.url))}"`), { page, hand, did } = body();
-  const got = await live({ page, hand, say: turn => p.ask(turn), over: () => false, steps: 4 }); p.close();
-  assert.deepEqual(did, [['click', 100, 400], ['click', 200, 400], ['click', 300, 400]]); assert.equal(got.acts[3].do, 'something that was not said as JSON');
-  const last = seen[3], pictures = m => (Array.isArray(m.content) ? m.content.filter(c => c.type === 'image_url').length : 0); assert.equal(last[0].role, 'system'); assert.deepEqual(last.filter(m => m.role === 'user').map(pictures), [0, 0, 1, 1]); assert.equal(last.filter(m => m.role === 'assistant').length, 3);
-  assert.ok(last[1].content.includes('The first answer that you submit')); assert.ok(last.at(-1).content[0].text.startsWith('Turn 4 of 4'));
+test('as a program: it remembers what was done, and only the latest pictures, those of one turn together', async t => {
+  const seen = [], server = createServer(async (req, res) => { let b = ''; for await (const c of req) b += c; seen.push(JSON.parse(b).messages); res.end(JSON.stringify({ choices: [{ message: { content: seen.length === 4 ? '{"do": "watch", "ms": 300, "every": 100}' : seen.length < 6 ? `{"do": "click", "at": [${seen.length}00, 500]}` : 'Hm.' } }] })); }); server.listen(0, '127.0.0.1'); await once(server, 'listening'); t.after(() => server.close());
+  Object.assign(process.env, { MODEL_URL: `http://127.0.0.1:${server.address().port}`, MODEL_NAME: 'stub', MODEL_SEES: '4' }); const p = program(`"${process.execPath}" "${fileURLToPath(new URL('../models/agent.mjs', import.meta.url))}"`), { page, hand, did } = body();
+  const got = await live({ page, hand, say: turn => p.ask(turn), over: () => false, steps: 6 }); p.close();
+  assert.deepEqual(did, [['click', 100, 400], ['click', 200, 400], ['click', 300, 400], ['click', 500, 400]]); assert.equal(got.acts[5].do, 'something that was not said as JSON');
+  const last = seen[5], pictures = m => (Array.isArray(m.content) ? m.content.filter(c => c.type === 'image_url').length : 0), all = n => seen[n].filter(m => m.role === 'user').map(pictures); assert.equal(last[0].role, 'system'); assert.equal(last.filter(m => m.role === 'assistant').length, 5);
+  assert.deepEqual(all(3), [1, 1, 1, 1]); assert.deepEqual(all(4), [0, 0, 0, 1, 3], 'one more would be five'); assert.deepEqual(all(5), [0, 0, 0, 0, 3, 1]);
+  assert.ok(last[1].content.includes('The first answer that you submit')); assert.ok(last.at(-1).content[0].text.startsWith('Turn 6 of 6'));
 });
 test('an agent with a browser of its own gets questions of a set by address, and its first answer counts', async t => {
   const folder = mkdtempSync(join(tmpdir(), 'visits-')); t.after(() => rmSync(folder, { recursive: true, force: true }));
