@@ -40,9 +40,9 @@ jobs:
       - name: Test the work range
         working-directory: work
         run: npm test
-      - name: Test every kind of challenge, the gate behind it and the study with people
+      - name: Test the gate behind the challenges, frozen sets and the study with people
         working-directory: challenges
-        run: npm test
+        run: node --test $(ls test/*.test.mjs | grep -v families)
       - name: Check the usability protocol and offline summaries
         run: node --test study/*.test.mjs
       - name: Check paper protocols and evidence accounting
@@ -52,11 +52,47 @@ jobs:
           python -m pip install -r paper/recognition/requirements.txt
           python -m unittest discover -s paper/recognition
 
+  challenges:
+    name: challenges (${{ matrix.part }} of 4)
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Take every fourth kind
+        run: |
+          kinds="$(node challenges/run.mjs --list | awk -v part=${{ matrix.part }} 'NR % 4 == part % 4 { print $2 }' | paste -sd, -)"
+          test -n "$kinds"
+          echo "FAMILY=$kinds" >> "$GITHUB_ENV"
+      - name: Hold each kind to the contract
+        run: node --test challenges/test/families.test.mjs
+      - name: Install the locked browser driver
+        run: |
+          npm ci --prefix arena
+          echo "ARENA_CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Solve each kind once on real pages, with a mouse and with a finger
+        run: |
+          node challenges/run.mjs --families "$FAMILY" --levels 3 --out out/challenges-ci --check
+          node challenges/run.mjs --families "$FAMILY" --levels 2 --touch --lang zh --out out/challenges-ci --check
+      - name: Freeze a small set, answer it and score it
+        run: |
+          node challenges/set.mjs freeze --set out/set-ci --families slide-gap,pick-things,hear-count --levels 1,5 --seeds 1
+          node challenges/set.mjs ask --set out/set-ci --as solve --answers solve
+          node challenges/set.mjs ask --set out/set-ci --as guess --answers guess
+          node challenges/set.mjs score --set out/set-ci
+
   generation:
     runs-on: ubuntu-24.04
     env:
       OPENBLAS_NUM_THREADS: "1"
-      OMP_NUM_THREADS: "2"
+      OMP_NUM_THREADS: "4"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -111,11 +147,6 @@ jobs:
           echo "ARENA_CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - name: Check local journeys with keyboard and touch
         run: node work/browser/journeys.mjs
-      - name: Solve every kind of challenge once on real pages, with a mouse and with a finger
-        if: ${{ !cancelled() }}
-        run: |
-          node challenges/run.mjs --levels 3 --out out/challenges-ci --check
-          node challenges/run.mjs --levels 2 --touch --lang zh --out out/challenges-ci --check
       - name: Check study navigation, withdrawal and timing
         if: ${{ !cancelled() }}
         run: node study/browser.mjs
