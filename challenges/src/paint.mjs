@@ -33,18 +33,19 @@ export class Picture {
   polygon(points, fill) {
     const loops = typeof points[0][0] === 'number' ? [points] : points, paint = typeof fill === 'function' ? fill : (c => () => c)(colour(fill));
     let top = Infinity, bottom = -Infinity; for (const loop of loops) for (const [, y] of loop) { top = Math.min(top, y); bottom = Math.max(bottom, y); }
+    const cover = this.cover ??= new Float64Array(this.width + 1); // one row, used again: a map for each row took most of the time
     for (let y = Math.max(0, Math.floor(top)); y <= Math.min(this.height - 1, Math.ceil(bottom)); y++) {
-      const cover = new Map();
+      let low = this.width, high = -1;
       for (let s = 0; s < FINE; s++) {
         const at = y + (s + .5) / FINE, cuts = [];
         for (const loop of loops) for (let i = 0, j = loop.length - 1; i < loop.length; j = i++) { const [ax, ay] = loop[j], [bx, by] = loop[i]; if ((ay > at) !== (by > at)) cuts.push(ax + (at - ay) / (by - ay) * (bx - ax)); }
         cuts.sort((a, b) => a - b);
         for (let k = 0; k + 1 < cuts.length; k += 2) {
           const from = Math.max(0, cuts[k]), to = Math.min(this.width, cuts[k + 1]);
-          for (let x = Math.floor(from); x < to; x++) cover.set(x, (cover.get(x) ?? 0) + (Math.min(to, x + 1) - Math.max(from, x)) / FINE);
+          for (let x = Math.floor(from); x < to; x++) { cover[x] += (Math.min(to, x + 1) - Math.max(from, x)) / FINE; if (x < low) low = x; if (x > high) high = x; }
         }
       }
-      for (const [x, part] of cover) this.dot(x, y, paint(x, y), Math.min(1, part));
+      for (let x = low; x <= high; x++) if (cover[x]) { this.dot(x, y, paint(x, y), Math.min(1, cover[x])); cover[x] = 0; }
     }
     return this;
   }
