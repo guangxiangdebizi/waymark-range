@@ -116,7 +116,7 @@ def test_every_way_of_teaching_runs_and_its_movements_arrive(kind, tmp_path):
     way, xy, ms, _ = bodies(200)
     x = encode(np.stack([course_of(np.linspace(0, t, LENGTH), p)[0] for p, t in zip(xy, ms)]), ms)
     start = models.teach("flow", x, way.condition(), steps=3, seed=1, size=32, say=lambda *_: None)[0] if kind == "adversarial" else None
-    net, log = models.teach(kind, x, way.condition(), steps=3, seed=1, size=32, start=start, say=lambda *_: None)
+    net, log = models.teach(kind, x, way.condition(), steps=3, ahead=3, seed=1, size=32, start=start, say=lambda *_: None)
     models.save(net, tmp_path / "m.pt", {})
     a, b = models.draw(net, way, seed=4), models.draw(models.read(tmp_path / "m.pt"), way, seed=4)
     assert np.allclose(a[0], b[0], atol=1e-3) and np.allclose(a[0][:, -1], way.end, atol=.05) and np.isfinite(a[1]).all()
@@ -167,7 +167,7 @@ def test_typing_is_taught_by_the_same_code(kind):
     cond[..., 0] = 1
     x = keys.encode(r.lognormal(4.5, .2, cond.shape[:2]), r.lognormal(5, .4, cond.shape[:2]))
     start = models.teach("flow", x, keys.given(cond), channel=keys.channel(), steps=2, seed=1, size=32, say=lambda *_: None)[0] if kind == "adversarial" else None
-    net, log = models.teach(kind, x, keys.given(cond), channel=keys.channel(), steps=3, seed=1, size=32, start=start, say=lambda *_: None)
+    net, log = models.teach(kind, x, keys.given(cond), channel=keys.channel(), steps=3, ahead=3, seed=1, size=32, start=start, say=lambda *_: None)
     assert net.size["steps"] == keys.KEYS and all(np.isfinite(v) for row in log for v in row.values())
 
 
@@ -178,7 +178,7 @@ def test_critics_become_opponents():
     x = encode(np.stack([course_of(np.linspace(0, t, LENGTH), p)[0] for p, t in zip(xy, ms)]), ms)
     given = models.Given.of(way.condition())
     people, net = torch.tensor(x, device=models.DEVICE), models.POINTER.net().to(models.DEVICE)
-    _, log = models.teach("adversarial", x, given, steps=150, seed=3, size=64, start=net, say=lambda *_: None)
+    _, log = models.teach("adversarial", x, given, steps=1, ahead=120, seed=3, size=64, start=net, say=lambda *_: None)
     assert log[0]["critics_right"] > .9, "an untaught generator is easy to tell"
     seen = models.tidy(people[:100], given[:100])
     step = torch.sinh(seen[..., :2] * 2.5) * .004

@@ -246,7 +246,7 @@ def follow(slow: Net, fast: Net, keep: float) -> None:
 
 
 def teach(kind: str, x: np.ndarray, given: np.ndarray | Given, *, channel: Channel = POINTER, steps: int, seed: int, start: Net | None = None, size: int | None = None, say=print,
-          weights: dict | None = None) -> tuple[Net, list[dict]]:
+          weights: dict | None = None, ahead: int = 1500) -> tuple[Net, list[dict]]:
     """-> the network (a running mean of it) and the course of its losses."""
     torch.manual_seed(seed)
     batch = Batches(x, given if isinstance(given, Given) else Given.of(given), size or (512 if kind == "flow" else 256), seed)
@@ -265,8 +265,8 @@ def teach(kind: str, x: np.ndarray, given: np.ndarray | Given, *, channel: Chann
     if critic:
         critic.fit(batch.x[:8192], batch.given[:8192])
     count, clean, pull = STEPS_OF[kind], channel.tidy, 0.05
-    # Critics first learn alone against the generator as it is.
-    ahead = 0 if kind != "adversarial" else min(1500, steps)
+    # Critics first learn alone, `ahead` steps, against the generator as it is.
+    ahead = ahead if kind == "adversarial" else 0
 
     def sample(z, c):
         with torch.autocast(DEVICE, torch.bfloat16, enabled=HALF):
