@@ -4,8 +4,9 @@ import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import { FAMILIES, MODES, compose } from '../src/families.mjs';
-import { HOW, called, frames, question, read } from '../models/chat.mjs';
+import { onTrack } from '../src/draw-b.mjs';
+import { ASKS, FAMILIES, MODES, compose } from '../src/families.mjs';
+import { HOW, called, frames, meant, question, read } from '../models/chat.mjs';
 
 const row = (id, more = {}) => { const m = compose(id, { seed: 3, level: 2 }); return { id: 1, family: id, mode: m.mode, level: 2, ask: 'Do it.', view: m.view, assets: Object.fromEntries(Object.entries(m.assets).map(([k, v]) => [k, v.toString('base64')])), screenshot: 'iVBORw0KGgo=', truth: undefined, ...more, m }; };
 test('every mode has its way to say an answer, and no question holds the truth', () => {
@@ -19,12 +20,19 @@ test('as a program: a question in, an answer out, sounds given up, the key only 
   const seen = [], server = createServer(async (req, res) => { let b = ''; for await (const c of req) b += c; seen.push({ auth: req.headers.authorization, body: JSON.parse(b) }); res.end(JSON.stringify({ model: 'stub', choices: [{ message: { content: 'Hm. {"answer": "XY"}' } }], usage: { total_tokens: 5 } })); }); server.listen(0, '127.0.0.1'); await once(server, 'listening'); t.after(() => server.close());
   const child = spawn(process.execPath, [fileURLToPath(new URL('../models/chat.mjs', import.meta.url))], { env: { ...process.env, MODEL_URL: `http://127.0.0.1:${server.address().port}/v1`, MODEL_NAME: 'stub', MODEL_KEY: 'k-1' } }); let out = ''; child.stdout.on('data', d => { out += d; });
   for (const [i, id] of ['read-letters', 'hear-count'].entries()) { const { m, ...r } = row(id, { id: i }); child.stdin.write(`${JSON.stringify(r)}\n`); } child.stdin.end(); await once(child, 'exit');
-  assert.deepEqual(out.trim().split('\n').map(l => JSON.parse(l)), [{ id: 0, answer: 'XY' }, { id: 1, answer: null }]); assert.equal(seen.length, 1); assert.equal(seen[0].auth, 'Bearer k-1'); assert.ok(!JSON.stringify(seen[0].body).includes('k-1')); assert.equal(seen[0].body.messages[0].content.filter(c => c.type === 'image_url').length, 2);
+  assert.deepEqual(out.trim().split('\n').map(l => JSON.parse(l)).sort((a, b) => a.id - b.id), [{ id: 0, answer: 'XY' }, { id: 1, answer: null }]); assert.equal(seen.length, 1); assert.equal(seen[0].auth, 'Bearer k-1'); assert.ok(!JSON.stringify(seen[0].body).includes('k-1')); assert.equal(seen[0].body.messages[0].content.filter(c => c.type === 'image_url').length, 2);
 });
 test('every picture on the page is sent with its place, and films frame by frame', () => {
   for (const f of FAMILIES.values()) { const { m, ...r } = row(f.id), roles = called(m.view), pictures = Object.entries(m.assets).filter(([, b]) => b.subarray(0, 4).toString('latin1') !== 'RIFF').map(([n]) => n); assert.deepEqual([...roles.keys()].sort(), pictures.sort(), f.id); }
   const { m, ...r } = row('watch-letters'), film = m.view.picture, one = frames(r.assets[film.src], film); assert.equal(one.length, film.frames); assert.notEqual(one[0], one[1]);
-  const head = Buffer.from(one[0], 'base64'); assert.deepEqual([head.readUInt32BE(16), head.readUInt32BE(20)], [film.w, film.h]);
+  const head = Buffer.from(one[0], 'base64'); assert.deepEqual([head.readUInt32BE(16), head.readUInt32BE(20)], [2 * film.w, 2 * film.h]);
   const content = question(r).messages[0].content; assert.equal(content.filter(c => c.type === 'image_url').length, film.frames + 1); assert.ok(content.some(c => c.text?.includes(`a film of ${film.frames} pictures`))); assert.throws(() => frames(r.assets[film.src], { ...film, h: 7 }), /Not a sheet/);
   const { m: logic, ...asked } = row('text-logic'); assert.ok(question(asked).messages[0].content[0].text.includes(`Cell 0: ${logic.view.tiles[0].say}`));
+});
+test('what a model means is taken as that, and nothing else is made of it', () => {
+  // Every right answer, said the way the question asks for it, is right again after the way back: rounding to a thousandth must not cost a point.
+  const say = (m, a) => { const { w, h } = m.view.picture ?? m.view.back ?? { w: 1, h: 1 }, to = ([x, y]) => [Math.round(x / w * 1000), Math.round(y / h * 1000)]; return ['point', 'drag', 'trace'].includes(m.mode) ? a.map(to) : m.mode === 'react' ? a.map(([ms, ...p]) => [ms, ...to(p)]) : m.mode === 'slide' && m.view.back ? to(onTrack(m.view.track, a)) : a; };
+  for (const id of ASKS) for (const level of [1, 5]) { const m = compose(id, { seed: 5, level }), f = FAMILIES.get(id), got = meant(m.mode, m.view, say(m, f.solve(m.truth, m.view))); assert.equal(f.judge(got, m.truth, { took: 5000, trace: [], now: Date.UTC(2026, 11, 1), session: 's', id: 'i' }).right, true, `${id} ${level}`); }
+  const v = { picture: { w: 320, h: 200 } }; assert.deepEqual(meant('point', v, [500, 500]), [[160, 100]]); assert.deepEqual(meant('pick', {}, 0), [0]); assert.deepEqual(meant('pick', {}, ['1', 2]), [1, 2]); assert.equal(meant('type', {}, 12), '12'); assert.equal(meant('hold', {}, '1500'), 1500); assert.equal(meant('pick', {}, null), null);
+  assert.equal(meant('pick', {}, 'the first'), 'the first'); assert.deepEqual(meant('point', v, [[1, 2, 3]]), [[1, 2, 3]]); assert.deepEqual(meant('react', v, [300, 500, 500]), [[300, 160, 100]]);
 });
