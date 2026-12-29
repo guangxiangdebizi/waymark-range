@@ -134,18 +134,23 @@ def write(rows, out: Path, salt: str, about: dict, why: Counter) -> dict:
     return summary
 
 
+def open_sealed(folder: Path, milestone: str | None) -> None:
+    """The sealed side opens only by name of a milestone, once, and that is written down beside the data."""
+    log = Path(folder) / "OPENED.jsonl"
+    before = [json.loads(line)["milestone"] for line in log.read_text(encoding="utf8").splitlines()] if log.exists() else []
+    if not milestone or milestone in before:
+        raise PermissionError("The sealed people open once for each named milestone." if not milestone else f"Already opened for {milestone}.")
+    with log.open("a", encoding="utf8") as f:
+        f.write(json.dumps({"milestone": milestone}) + "\n")
+
+
 class People:
-    """movements.npz of one side. The sealed side opens only by name of a milestone, and that is written down."""
+    """movements.npz of one side."""
 
     def __init__(self, folder: Path, side: str, milestone: str | None = None):
         folder = Path(folder)
         if side == "sealed":
-            log = folder / "OPENED.jsonl"
-            before = [json.loads(line)["milestone"] for line in log.read_text(encoding="utf8").splitlines()] if log.exists() else []
-            if not milestone or milestone in before:
-                raise PermissionError("The sealed people open once for each named milestone." if not milestone else f"Already opened for {milestone}.")
-            with log.open("a", encoding="utf8") as f:
-                f.write(json.dumps({"milestone": milestone}) + "\n")
+            open_sealed(folder, milestone)
         with np.load(folder / "movements.npz") as z:
             mine = z["side"] == side
             self.person, self.visit, self.course, self.ms = z["person"][mine], z["visit"][mine], z["course"][mine], z["ms"][mine]

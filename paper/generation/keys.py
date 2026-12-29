@@ -4,6 +4,7 @@ like the first (models.py, detect.py).
     python keys.py read  Keystrokes.zip --out <folder> [--people 6000]
     python keys.py teach --people <folder> --out O --arm flow | gan | adversarial [--round 1]
     python keys.py judge --people <folder> --out O
+    python keys.py sealed --people <folder> --out O --milestone <name>          once: typists nobody has used
 
 Source: Dhakal, Feit, Kristensson and Oulasvirta, "Observations on Typing from 136 Million Keystrokes", CHI 2018. Free for research and
 non-commercial use with attribution. Kept of a key: what kind it is, which hand and row, and whether it repeats the one before.
@@ -23,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-from people import side_of
+from people import open_sealed, side_of
 
 KEYS = 32  # presses in a piece
 LEFT = set("qwertasdfgzxcvb12345`~!@#$%")
@@ -95,9 +96,9 @@ def read(file: Path, out: Path, most: int, salt: str) -> dict:
 class People:
     """keys.npz of one side."""
 
-    def __init__(self, folder: Path, side: str):
+    def __init__(self, folder: Path, side: str, milestone: str | None = None):
         if side == "sealed":
-            raise PermissionError("The sealed typists are opened by study.py's rule for milestones, not here.")
+            open_sealed(folder, milestone)
         with np.load(Path(folder) / "keys.npz") as z:
             mine = z["side"] == side
             self.person, self.cond, self.hold, self.step = (z[k][mine] for k in ("person", "cond", "hold", "step"))
@@ -216,16 +217,16 @@ def teach(o) -> None:
     print(json.dumps(notes))
 
 
-def judge(o) -> None:
-    import csv as table
+MOST, AFTER = 10, (1, 2, 5, 10)  # pieces of one typist that are used, and after how many a site decides
 
-    from detect import interval
+
+def judge(o, side: str = "detector") -> None:
+    from detect import interval, together
     from detect import judge as ask
-    from study import learned
-    people, teachers = People(o.people, "detector"), People(o.people, "generator")
-    rng = np.random.default_rng(o.seed)
-    # Whole people, and of each at most ten pieces.
-    keep = np.sort(np.concatenate([rng.permutation(np.flatnonzero(people.person == p))[:10] for p in np.unique(people.person)]))
+    from study import learned, soonest, table, told
+    people, teachers = People(o.people, side, o.milestone), People(o.people, "generator")
+    rng, called = np.random.default_rng(o.seed), "keys-judged" if side == "detector" else f"keys-sealed-{o.milestone}"
+    keep = np.sort(np.concatenate([rng.permutation(np.flatnonzero(people.person == p))[:MOST] for p in np.unique(people.person)]))
     cond, person = people.cond[keep], people.person[keep]
     draws = {"steady": steady, "chance": chance, "another typist": another_typist(teachers)}
     if learned(o.out):
@@ -246,21 +247,24 @@ def judge(o) -> None:
     report = lambda h, s, k: arm(cond, *as_reported(h, s, cond, np.random.default_rng([o.seed, k])))
     ref = report(people.hold[keep], people.step[keep], 0)
     arms = {"people again": report(people.hold[keep], people.step[keep], 1), **{n: report(*d(cond, np.random.default_rng([o.seed, 50 + k])), 2 + k) for k, (n, d) in enumerate(draws.items())}}
-    rows = []
+    rows, soon = [], []
     for name in arms:
-        for kind, s in ask(ref, person, {name: arms[name]}, arms, seed=o.seed)[name].items():
+        scores = ask(ref, person, {name: arms[name]}, arms, seed=o.seed)[name]
+        soon += together(ref, arms, person, person, {name: scores}, AFTER, o.seed)
+        for kind, s in scores.items():
             rows += [{"taught_on": name, "shown": shown, "detector": kind, **interval(s["people"], s[shown], s["limit"], person, seed=o.seed)} for shown in arms if kind != "people only" or shown == name]
         best = max((r for r in rows if r["taught_on"] == name == r["shown"]), key=lambda r: r["auc"])
         print(f"{name:16s}{best['auc']:.3f} [{best['auc_low']:.3f}, {best['auc_high']:.3f}] {best['detector']}, found {best['found_at_5']:.0%} at 5%", flush=True)
-    with (o.out / "keys-judged.csv").open("w", newline="", encoding="utf8") as f:
-        writer = table.DictWriter(f, list(rows[0]))
-        writer.writeheader(); writer.writerows(rows)
-    (o.out / "keys-judged.json").write_text(json.dumps({"seed": o.seed, "typists": int(len(np.unique(person))), "pieces": len(person)}, indent=2) + "\n", encoding="utf8")
+    table(o.out / f"{called}.csv", rows)
+    if soon:
+        table(o.out / f"{called}-soon.csv", soon)
+        told(soonest(soon), f"pieces of {KEYS} keys by one typist")
+    (o.out / f"{called}.json").write_text(json.dumps({"seed": o.seed, "typists": int(len(np.unique(person))), "pieces": len(person), "soon": soonest(soon)}, indent=2) + "\n", encoding="utf8")
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("step", choices=["read", "teach", "judge"])
+    parser.add_argument("step", choices=["read", "teach", "judge", "sealed"])
     parser.add_argument("file", nargs="?", type=Path)
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--people", default="6000", help="read: how many participants; else: the folder that read wrote")
@@ -268,13 +272,14 @@ def main() -> None:
     parser.add_argument("--round", type=int, default=1)
     parser.add_argument("--steps", type=int)
     parser.add_argument("--seed", type=int, default=20261229)
+    parser.add_argument("--milestone", help="why the sealed typists are opened")
     o = parser.parse_args()
     o.out.mkdir(parents=True, exist_ok=True)
     if o.step == "read":
         print(json.dumps(read(o.file, o.out, int(o.people), "range-generation-1"), indent=2))
         return
     o.people = Path(o.people)
-    {"teach": teach, "judge": judge}[o.step](o)
+    {"teach": teach, "judge": judge, "sealed": lambda o: judge(o, "sealed")}[o.step](o)
 
 
 if __name__ == "__main__":

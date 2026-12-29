@@ -151,6 +151,25 @@ class Arm:
         return self.table if form == "table" else self.raw
 
 
+class Hands:
+    """Several pieces taken as one: the mean of every number, and how much it varies from piece to piece. Pieces of one person are
+    alike in ways that pieces made one by one are not, however good each of them is. Rows are the groups, in the order of their names."""
+
+    def __init__(self, arm: Arm, group: np.ndarray):
+        names, index = np.unique(group, return_inverse=True)
+        order = np.argsort(index, kind="stable")
+        parts = np.split(arm.table[order], np.cumsum(np.bincount(index))[:-1])
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)  # a number that no piece of a group has
+            self.table = np.array([np.concatenate([np.nanmean(p, 0), np.nanstd(p, 0)]) for p in parts])
+
+    def of(self, form: str) -> np.ndarray:
+        return self.table
+
+
+TOGETHER = ("line", "boosted trees", "random trees")  # kinds that are asked about several pieces at once
+
+
 def folds(person: np.ndarray, count: int, seed: int) -> np.ndarray:
     names = np.random.default_rng(seed).permutation(np.unique(person))
     place = {p: i % count for i, p in enumerate(names)}
@@ -191,6 +210,16 @@ def judge(people: Arm, person: np.ndarray, taught: dict[str, Arm], shown: dict[s
     return out
 
 
+def soon(group: np.ndarray, most: int) -> np.ndarray:
+    """The first `most` rows of each group, as a mask: what somebody knows who decides that early. Rows are in the order of time."""
+    seen: dict = {}
+    out = np.zeros(len(group), bool)
+    for i, g in enumerate(group.tolist()):
+        seen[g] = seen.get(g, 0) + 1
+        out[i] = seen[g] <= most
+    return out
+
+
 def by_visit(scores: np.ndarray, visit: np.ndarray) -> np.ndarray:
     """One number for a visit: a site need not decide on one movement. The mean of what the detector said of each."""
     names, index = np.unique(visit, return_inverse=True)
@@ -206,6 +235,37 @@ def area(people: np.ndarray, others: np.ndarray, times: np.ndarray | None = None
         low, high = np.bincount(a, w, n), np.bincount(b, w, n)
         out.append(float((high * (np.cumsum(low) - low / 2)).sum() / (low.sum() * high.sum())))
     return np.array(out)
+
+
+def together(people: Arm, others: dict, person: np.ndarray, group: np.ndarray, scores: dict, after: tuple[int, ...], seed: int, part: np.ndarray | None = None) -> list[dict]:
+    """How soon an arm is found: after so many pieces of each group, by the mean of what a detector said of each ("mean"), and by
+    detectors taught on groups as a whole ("hand"). `scores`: what `judge` gave for the single pieces, {arm: {kind: ...}}.
+    Groups that have fewer pieces are left out of that row. `part` keeps rows on one side of a split where persons do not."""
+    out, size = [], dict(zip(*np.unique(group, return_counts=True)))
+    for most in after:
+        use = soon(group, most) & np.array([size[g] >= most for g in group.tolist()])
+        if len(np.unique(group[use])) < 50:
+            continue
+        g, first = group[use], np.unique(group[use], return_index=True)[1]
+        who, side = person[use][first], (person if part is None else part)[use][first]
+        some = lambda a: Hands(_Rows(a.table[use]), g)
+        mine = some(people) if most > 1 else None
+        for name in scores:
+            found = {("mean", kind): (by_visit(s["people"][use], g), by_visit(s[name][use], g)) for kind, s in scores[name].items()}
+            if most > 1:
+                for kind, s in judge(mine, side, {name: some(others[name])}, seed=seed, kinds=TOGETHER)[name].items():
+                    found["hand", kind] = s["people"], s[name]
+            for (how, kind), (a, b) in found.items():
+                # The limit is the 95% point of the people in all other folds: they are not the ones it is used on.
+                fold = folds(side, 5, seed)
+                limit = np.array([np.quantile(a[fold != k], 0.95) for k in range(5)])[fold]
+                out.append({"arm": name, "after": most, "how": how, "detector": kind, "groups": len(a), **interval(a, b, limit, who, seed=seed)})
+    return out
+
+
+class _Rows:
+    def __init__(self, table: np.ndarray):
+        self.table = table
 
 
 def interval(people: np.ndarray, others: np.ndarray, limit: np.ndarray, person: np.ndarray, draws: int = 1000, seed: int = 0) -> dict:

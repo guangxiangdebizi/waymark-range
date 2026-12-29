@@ -132,12 +132,30 @@ def test_a_challenge_is_cut_into_movements_and_judged_by_kinds_it_was_not_taught
     file.write_text("\n".join([*lines, json.dumps({**json.loads(lines[0]), "seed": 999})]) + "\n", encoding="utf8")
     kind, question, part, moves = study.challenged(file)
     assert len(kind) == 400 and set(moves) == {"people", "people-again", "straight"} and all(len(set(part[kind == k])) == 1 for k in range(20)), "what one hand alone did is left out"
-    rows, _ = study.verdicts(kind, question, moves, ["people-again", "straight"], 0, say=lambda *_: None, part=part)
+    rows, _, _ = study.verdicts(kind, question, moves, ["people-again", "straight"], 0, say=lambda *_: None, part=part)
     best = lambda arm: max(r["auc"] for r in rows if r["taught_on"] == arm == r["shown"] and r["unit"] == "movement" and r["detector"] != "people only")
     assert best("straight") > .95 and best("people-again") < .62
     file.write_text(json.dumps({**json.loads(lines[0]), "part": 4}) + "\n" + lines[20] + "\n", encoding="utf8")
     with pytest.raises(ValueError, match="two parts"):
         study.challenged(file)
+
+
+def test_hands_that_change_from_piece_to_piece_are_found_together_and_not_one_by_one():
+    """What the rows of single pieces cannot say: each piece passes, and the person does not."""
+    from detect import TOGETHER, soon, together
+    r, group = np.random.default_rng(0), np.repeat(np.arange(240), 6)
+    own = r.normal(size=(240, 3))[group]
+    table = lambda rows: type("Rows", (), {"table": rows, "of": lambda self, form: self.table})()
+    people, again = table(own + r.normal(size=own.shape) * .3), table(own + r.normal(size=own.shape) * .3)
+    mixed = table(r.normal(size=own.shape) + r.normal(size=own.shape) * .3)  # people as good as these, another one for every piece
+    arms = {"again": again, "mixed": mixed}
+    scores = {k: judge(people, group, {k: a}, kinds=TOGETHER)[k] for k, a in arms.items()}
+    assert all(abs(area(s["people"], s["mixed"])[0] - .5) < .1 for s in scores["mixed"].values()), "piece by piece there is nothing to find"
+    rows = together(people, arms, group, group, scores, (1, 2, 6), 0)
+    best = lambda arm, most, how: max(x["auc"] for x in rows if (x["arm"], x["after"], x["how"]) == (arm, most, how))
+    assert best("mixed", 6, "hand") > .95 > .6 > best("mixed", 6, "mean") and best("mixed", 2, "hand") > .6
+    assert best("again", 6, "hand") < .62 and not [x for x in rows if x["after"] == 1 and x["how"] == "hand"]
+    assert soon(np.array([4, 4, 9, 4, 9]), 2).tolist() == [True, True, True, False, True]
 
 
 @pytest.mark.parametrize("kind", ["flow", "gan", "adversarial"])

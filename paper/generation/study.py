@@ -243,13 +243,17 @@ def shapes(arms: dict, person: np.ndarray, seed: int) -> dict:
     return out
 
 
-def verdicts(person, visit, moves, taught: list[str], seed: int, say=print, part=None) -> tuple[list[dict], dict]:
-    """`person`: what the interval is over. `part`: what stays on one side of a split, if that is not the same."""
-    from detect import Arm, by_visit, interval, judge
+AFTER = (1, 2, 3, 6)  # movements of a visit that a site has seen when it decides
+
+
+def verdicts(person, visit, moves, taught: list[str], seed: int, say=print, part=None) -> tuple[list[dict], dict, list[dict]]:
+    """`person`: what the interval is over. `part`: what stays on one side of a split, if that is not the same.
+    -> a row for each detector, arm and unit; the arms; and how soon each arm was found."""
+    from detect import Arm, by_visit, interval, judge, together
     arms = {k: Arm(v) for k, v in moves.items()}
     people, others = arms.pop("people"), arms
     first = np.unique(visit, return_index=True)[1]
-    out = []
+    out, soon = [], []
     for name in taught:
         began = time.time()
         scores = judge(people, person if part is None else part, {name: others[name]}, others, seed=seed)[name]
@@ -265,21 +269,44 @@ def verdicts(person, visit, moves, taught: list[str], seed: int, say=print, part
                         a, b, who = by_visit(a, visit), by_visit(b, visit), person[first]
                         limit = np.array([np.quantile(a[who != p], 0.95) for p in who]) if len(who) < 3000 else np.full(len(who), np.quantile(a, 0.95))
                     out.append({"taught_on": name, "shown": shown, "detector": kind, "unit": unit, **interval(a, b, limit, who, seed=seed)})
+        soon += together(people, others, person, visit, {name: scores}, AFTER, seed, part)
         best = max((r for r in out if r["taught_on"] == name == r["shown"] and r["unit"] == "movement"), key=lambda r: r["auc"])
         say(f"{name}: {best['auc']} [{best['auc_low']}, {best['auc_high']}] by {best['detector']}, {time.time() - began:.0f} s")
-    return out, {**others, "people": people}
+    return out, {**others, "people": people}, soon
 
 
-def report(o, rows: list[dict], shape: dict, name: str) -> None:
-    with (o.out / f"{name}.csv").open("w", newline="", encoding="utf8") as f:
+def table(file: Path, rows: list[dict]) -> None:
+    with file.open("w", newline="", encoding="utf8") as f:
         writer = csv.DictWriter(f, list(rows[0]))
         writer.writeheader(); writer.writerows(rows)
+
+
+def soonest(soon: list[dict]) -> dict:
+    """{arm: {pieces seen: the strongest detector's row}}: the answer to "for how long"."""
+    out: dict = {}
+    for r in soon:
+        best = out.setdefault(r["arm"], {})
+        if r["after"] not in best or r["auc"] > best[r["after"]]["auc"]:
+            best[r["after"]] = {k: r[k] for k in ("auc", "auc_low", "auc_high", "found_at_5", "how", "detector", "groups")}
+    return out
+
+
+def told(soon: dict, what: str) -> None:
+    for arm, rows in soon.items():
+        print(f"{arm:20s}" + "   ".join(f"after {k}: {v['auc']:.3f} [{v['auc_low']:.3f}, {v['auc_high']:.3f}] {v['how']}" for k, v in rows.items()) + f"   ({what})")
+
+
+def report(o, rows: list[dict], shape: dict, name: str, soon: list[dict]) -> None:
+    table(o.out / f"{name}.csv", rows)
+    if soon:
+        table(o.out / f"{name}-soon.csv", soon)
+        told(soonest(soon), "movements of a visit")
     strongest = {}
     for unit in ("movement", "visit"):
         for arm in dict.fromkeys(r["taught_on"] for r in rows):
             own = [r for r in rows if r["taught_on"] == arm == r["shown"] and r["unit"] == unit]
             strongest.setdefault(arm, {})[unit] = max(own, key=lambda r: r["auc"])
-    (o.out / f"{name}.json").write_text(json.dumps({"seed": o.seed, "strongest": strongest, "shapes": shape}, indent=2) + "\n", encoding="utf8")
+    (o.out / f"{name}.json").write_text(json.dumps({"seed": o.seed, "strongest": strongest, "soon": soonest(soon), "shapes": shape}, indent=2) + "\n", encoding="utf8")
     for arm, s in strongest.items():
         print(f"{arm:16s}" + "   ".join(f"{u}: {v['auc']:.3f} [{v['auc_low']:.3f}, {v['auc_high']:.3f}] {v['detector']:13s} found {v['found_at_5']:.0%}" for u, v in s.items()))
 
@@ -291,8 +318,8 @@ def judge_all(o) -> None:
     else:
         person, visit, moves = replayed(o.moves) if o.moves else unpack(o.out / "moves.npz")
     taught = [n for n in moves if n != "people" and (not o.only or n in o.only)]
-    rows, arms = verdicts(person, visit, moves, taught, o.seed, part=part)
-    report(o, rows, shapes(arms, person, o.seed), f"judged{'-' + o.tag if o.tag else ''}")
+    rows, arms, soon = verdicts(person, visit, moves, taught, o.seed, part=part)
+    report(o, rows, shapes(arms, person, o.seed), f"judged{'-' + o.tag if o.tag else ''}", soon)
 
 
 def sealed(o) -> None:
@@ -300,8 +327,8 @@ def sealed(o) -> None:
     file = o.out / f"sealed-{o.milestone}.npz"
     pack(file, people, rows, arms, o.seed)
     person, visit, moves = unpack(file)
-    result, tables = verdicts(person, visit, moves, [n for n in moves if n != "people" and (not o.only or n in o.only)], o.seed)
-    report(o, result, shapes(tables, person, o.seed), f"sealed-{o.milestone}")
+    result, tables, soon = verdicts(person, visit, moves, [n for n in moves if n != "people" and (not o.only or n in o.only)], o.seed)
+    report(o, result, shapes(tables, person, o.seed), f"sealed-{o.milestone}", soon)
 
 
 def main() -> None:
