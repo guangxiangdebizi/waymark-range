@@ -31,7 +31,7 @@ node run.mjs --touch --lang zh --epochs 0,1,2 --out ../out/phone
 
 `--motions` 决定由谁的手来动。内置 `jump`、`straight` 和 `curve`。`bank:<文件>` 使用录下的或生成的动作，例如 [paper/generation](../paper/generation/README.zh-CN.md) 的输出。**答案同样正确，只换一只手**，就能单独看出动作本身的影响。
 
-`--needs` 决定哪几层会关门，例如 `--needs known,form,right` 只看答案。不管选了哪几层，全部层次都会记录。
+`--needs` 决定哪几层会关门，例如 `--needs known,form,right` 只看答案。不管选了哪几层，全部层次都会记录。不写的时候，除了 `learned` 每层都关门。`learned` 是一个训练过的检测器，学过人怎么动、常见脚本怎么动。`motion` 的规则放过了内置的几种手，它认得出来。想知道谁过得了一个学过的网站，就把它加上：`--needs known,owner,fresh,once,form,right,pace,motion,learned`。
 
 中断后再运行会接着做。出故障的运行单独计数，不算作访问者失败。
 

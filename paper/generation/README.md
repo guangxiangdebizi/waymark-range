@@ -52,6 +52,8 @@ python study.py judge $A --moves ../../out/e4/seen.jsonl --tag browser
 
 `study.py bank` writes the movements for the [challenge range](../../challenges/README.md), where the same right answer is given by different hands; `study.py judge --traces` then judges what that run recorded. `keys.py` does the same for typing: how long keys are held and when the next one goes down. `sealed --milestone NAME`, for both, is for the end.
 
+`gate.py teach` makes the small detector that the challenge range carries itself (`learned.json`, the `learned` layer of its gate). It knows the people who also taught the generators and six movements that nobody learned, but no generator, so that it can be tried on all of them. `gate.py weigh --traces` says what it finds in a run.
+
 ## Read
 
 - **auc** 0.5: the detector cannot tell; 1.0: it always can. The interval is over persons, not over movements.

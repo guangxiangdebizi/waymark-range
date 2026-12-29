@@ -31,7 +31,7 @@ node run.mjs --touch --lang zh --epochs 0,1,2 --out ../out/phone
 
 `--motions` says whose hand moves. `jump`, `straight` and `curve` are built in. `bank:<file>` takes recorded or generated movements, for example those of [paper/generation](../paper/generation/README.md). **The same right answer with another hand** isolates what the movement alone does.
 
-`--needs` says which layers close the gate, for example `--needs known,form,right` for the answer alone. All layers are recorded either way.
+`--needs` says which layers close the gate, for example `--needs known,form,right` for the answer alone. All layers are recorded either way. Without it every layer closes the gate but one: `learned` is a detector that was taught how people move and how the usual scripts do. It finds the built-in hands, which the rules of `motion` let through. Add it to see who would pass a site that has learned: `--needs known,owner,fresh,once,form,right,pace,motion,learned`.
 
 An interrupted run goes on where it stopped. Runs that broke are counted apart and never as a visitor's failure.
 

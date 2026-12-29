@@ -8,7 +8,7 @@ A challenge here is a question a site puts before it lets a form through. The ra
 
 **Across.** One file in `families/` for each kind. Groups: `read`, `choose`, `point`, `move`, `count`, `reason`, `motion`, `hear`, `silent`, `elsewhere`. `like` names the kinds of published benchmarks that a family answers to, so that gaps are visible (`node run.mjs --coverage`).
 
-**Down.** Each kind has five levels with their numbers written in the file before any result is known. A look that changes with the epoch: ground, colours, shape of the piece, disturbance; the question stays. Two languages. A mouse, a finger or the keyboard. Another sense for whoever cannot use the first (`instead`). And eight layers between the question and an open gate, plus five between the token and the form:
+**Down.** Each kind has five levels with their numbers written in the file before any result is known. A look that changes with the epoch: ground, colours, shape of the piece, disturbance; the question stays. Two languages. A mouse, a finger or the keyboard. Another sense for whoever cannot use the first (`instead`). And nine layers between the question and an open gate, plus five between the token and the form:
 
 | Layer | Holds when |
 |---|---|
@@ -20,6 +20,7 @@ A challenge here is a question a site puts before it lets a form through. The ra
 | `right` | the answer is right |
 | `pace` | it took no less time than the kind needs at least |
 | `motion` | the events on the way show none, or few, of the signs in `src/behaviour.mjs` |
+| `learned` | its movements are not like those of a script, says a detector (`src/learned.mjs`). [gate.py](../paper/generation/gate.py) taught it on 73 people against six scripts, and set its limits so that one visit of a person in a hundred is taken for a script. It has seen no generator. It closes the gate only if `--needs` names it. Nothing is said about a finger, a line to be drawn, or taps against the clock |
 | `signed`, `unspent`, `in time`, `same session`, `same action` | the token is ours, unused, not too old, and used by whom and for what it was given |
 
 All layers are recorded for every answer, also after one has failed. `--needs` says which of them close the gate; the others are still written down. So "answered right, gate closed" can be told from "answered wrong".

@@ -2,11 +2,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FAMILIES } from '../src/families.mjs';
-import { Gate, LAYERS } from '../src/gate.mjs';
+import { Gate, USUAL } from '../src/gate.mjs';
 import { look } from '../src/behaviour.mjs';
 import { Route, epochAt } from '../src/policy.mjs';
 
-/** A hand that moves, presses and types as people do, more or less. */
+/** A hand that moves, presses and types as people do, as far as the rules can tell. It is a formula, and the learned layer says so. */
 const hand = [...Array.from({ length: 24 }, (_, i) => [i * 13 + (i % 3) * 2, 'm', 40 + i * i * .5, 60 + 9 * Math.sin(i / 5), true]), [340, 'd', 320, 66, true], [421, 'u', 320, 66, true], [700, 'k', null, null, true], [782, 'K', null, null, true], [905, 'k', null, null, true], [1011, 'K', null, null, true], [1180, 'k', null, null, true], [1251, 'K', null, null, true], [1330, 'k', null, null, true], [1427, 'K', null, null, true]];
 function start(settings = {}) {
   let now = 1_800_000_000_000; const log = [], gate = new Gate({ clock: () => now, log: r => log.push(r), ...settings });
@@ -17,7 +17,7 @@ const reply = (s, row, more = {}) => s.gate.answer({ id: row.id, session: 'ann',
 
 test('a right answer in its time by the visitor who was asked opens the gate, and the token sends the form once', () => {
   const s = start(), row = s.ask(); s.wait(4000); const got = reply(s, row);
-  assert.deepEqual([got.open, got.closedBy, got.right], [true, null, true]); assert.ok(LAYERS.every(l => got.layers[l] === true), JSON.stringify(got.layers));
+  assert.deepEqual([got.open, got.closedBy, got.right], [true, null, true]); assert.ok(USUAL.every(l => got.layers[l] === true), JSON.stringify(got.layers));
   assert.deepEqual(s.gate.redeem({ token: got.token, session: 'ann' }).ok, true);
   assert.equal(s.gate.redeem({ token: got.token, session: 'ann' }).closedBy, 'unspent');
 });

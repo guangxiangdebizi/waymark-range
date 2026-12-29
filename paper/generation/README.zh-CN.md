@@ -52,6 +52,8 @@ python study.py judge $A --moves ../../out/e4/seen.jsonl --tag browser
 
 `study.py bank` 把动作导出给[验证题靶场](../../challenges/README.zh-CN.md)，让不同的手给出同一个正确答案；`study.py judge --traces` 再评判那次运行录下的动作。`keys.py` 对打字做同样的事：每个键按多久，下一个键什么时候按下。两者的 `sealed --milestone 名称` 都留到最后用。
 
+`gate.py teach` 训练验证题靶场自带的小检测器（`learned.json`，即那道门的 `learned` 层）。它学过的是教生成器的那批人，以及六种不靠学习的动作，没见过任何生成器，所以可以拿所有生成器来试它。`gate.py weigh --traces` 说明它在一次运行里认出了多少。
+
 ## 看结果
 
 - **auc** 0.5 表示检测器分不出，1.0 表示每次都能分出。区间按人计算，不按动作条数计算。

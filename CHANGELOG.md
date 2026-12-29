@@ -8,6 +8,7 @@
 - Add frozen sets (`challenges/set.mjs`): questions and key apart, digests, one first answer for each question, intervals over kinds and differences on the same questions. Recorded answers can be taken to the form by different hands, and people can be given the same questions in a study with consent and withdrawal.
 - Let agents act on the challenge pages themselves: from pictures of the page in the browser of the range (`--answers acts:...`), or with a browser of their own at addresses of a frozen set (`server.mjs --visits`). Both stand beside the answers on paper in one score.
 - Add [generators against detectors](paper/generation/README.md) (E4) for pointer movements and typing, with people split by a digest, sealed people for named milestones and re-recording in a real browser. Detectors are asked after one, two, three and six movements, one by one and as one hand, and can judge what the challenge range recorded.
+- Give the gate of the challenge range a layer that has learned: a small detector, taught on people and the usual scripts (`paper/generation/gate.py`), looks at every answer's movements. It finds the built-in hands, which the rules let through. It is always recorded and closes the gate only where `--needs` names it.
 - A held button's bar is a film: the page was told the time before, and a model that sees only pictures could not know it.
 - The test of merged pointer events in the arena compares relative differences: it failed at random on busy computers.
 

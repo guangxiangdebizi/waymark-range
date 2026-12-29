@@ -240,3 +240,30 @@ def test_a_model_and_its_notes_are_read_back(tmp_path):
     models.save(net, tmp_path / "flow.pt", {"arm": "flow", **models.MACHINE})
     again = models.read(tmp_path / "flow.pt")
     assert again.kind == "flow" and all(torch.equal(a, b) for a, b in zip(net.parameters(), again.parameters()))
+
+
+def test_the_gate_s_detector_is_written_down_as_it_is_and_reads_visits(tmp_path):
+    import gate
+
+    # Textbook curves stand in for people here, straight lines for scripts.
+    way, xy, ms, curved = bodies(400, 3)
+    lines = as_seen(*rules.straight(way, np.random.default_rng(4)), way.frame, np.random.default_rng(5))
+    a, b = gate.table(curved), gate.table(lines)
+    net = gate.fit(a[:300], b[:300], 1)
+    file = tmp_path / "kept.json"
+    file.write_text(json.dumps(gate.written(net)), encoding="utf8")
+    kept, new = gate.read(file), np.concatenate([a[300:], b[300:]])
+    new[0, 3] = np.nan
+    assert np.abs(gate.score(kept, new) - net.decision_function(new)).max() < 1e-4
+    assert area(net.decision_function(a[300:]), net.decision_function(b[300:])) > 0.95
+    # Two visits have three movements; the one with two is left out.
+    assert np.allclose(gate.of_visits(np.array([1.0, 2, 3, 10, 20, 0, 0, 6]), np.array([1, 1, 1, 2, 2, 3, 3, 3]), 3), [2, 2])
+
+
+def test_the_range_s_own_hands_can_be_asked_for_paths():
+    from pathlib import Path
+
+    way = ways(6, 9)
+    for name in ("straight", "curve"):
+        xy, ms = rules.external(["node", str(Path(rules.__file__).with_name("range.mjs")), name])(way, np.random.default_rng(1))
+        assert np.abs(xy[:, -1] - way.end).max() < 2 and np.all(ms > 100)

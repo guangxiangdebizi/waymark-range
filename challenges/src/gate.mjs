@@ -3,13 +3,16 @@
 import { createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 import { FAMILIES, compose } from './families.mjs';
 import { look } from './behaviour.mjs';
+import { judge } from './learned.mjs';
 import { nextStep } from './policy.mjs';
 
 /** In the order a site looks at them. The first one that fails is the reason; `needs` says which of them count. */
-export const LAYERS = ['known', 'owner', 'fresh', 'once', 'form', 'right', 'pace', 'motion'];
+export const LAYERS = ['known', 'owner', 'fresh', 'once', 'form', 'right', 'pace', 'motion', 'learned'];
+/** What closes the gate when nobody says otherwise. `learned` is written down for every answer and counts where it is asked for. */
+export const USUAL = LAYERS.filter(name => name !== 'learned');
 /** And of the token afterwards, when the form itself is sent. */
 export const TOKEN_LAYERS = ['signed', 'unspent', 'in time', 'same session', 'same action'];
-export const DEFAULTS = { needs: LAYERS, answerWithin: 120_000, tokenFor: 120_000, tries: 3, motionLimit: .7, slowest: null };
+export const DEFAULTS = { needs: USUAL, answerWithin: 120_000, tokenFor: 120_000, tries: 3, motionLimit: .7, slowest: null };
 
 const b64 = value => Buffer.from(typeof value === 'string' ? value : JSON.stringify(value)).toString('base64url');
 const digest = value => createHash('sha256').update(String(value)).digest('base64url').slice(0, 22);
@@ -37,7 +40,7 @@ export class Gate {
   answer({ id, session, answer, trace = [], pointer = 'mouse', client = {} }) {
     const now = this.clock(), row = this.#asked.get(id), made = row?.made, family = made && FAMILIES.get(made.family), layers = {};
     layers.known = Boolean(row);
-    let off = null, seen = { score: 0, found: [] }, took = null;
+    let off = null, seen = { score: 0, found: [] }, moved = { score: null, moves: 0, script: false }, took = null;
     if (row) {
       took = now - (row.shownAt ?? row.askedAt);
       layers.owner = row.session === session;
@@ -49,11 +52,13 @@ export class Gate {
       layers.pace = took >= (family.levels[made.level - 1].atLeast ?? family.atLeast ?? 400);
       seen = look(Array.isArray(trace) ? trace : [], { pointer, asks: family.trace ?? 'something' });
       layers.motion = seen.score < this.settings.motionLimit;
+      try { moved = judge(Array.isArray(trace) ? trace : [], { pointer, mode: made.mode }); } catch { /* not a trace: that is for the rules to say */ }
+      layers.learned = !moved.script;
       row.answers++;
     }
     const closedBy = LAYERS.find(name => this.settings.needs.includes(name) && layers[name] === false) ?? null, open = Boolean(row) && closedBy === null;
     if (open) row.passed = true;
-    const result = { open, closedBy, layers, right: layers.right ?? false, off, took, motion: seen };
+    const result = { open, closedBy, layers, right: layers.right ?? false, off, took, motion: seen, learned: { score: moved.score, moves: moved.moves } };
     this.log({ type: 'answered', at: now, id, family: made?.family, seed: made?.seed, level: made?.level, epoch: made?.epoch, action: row?.action, n: row?.answers, ...result, answer: family?.secret ? undefined : answer, pointer, client, trace });
     // The page hears only what a site would say: open or not, and what comes next.
     return { ...result, token: open ? this.#token(row, now) : null, next: open ? null : row ? nextStep(row, result, this.settings) : null };

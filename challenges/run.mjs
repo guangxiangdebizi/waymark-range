@@ -63,7 +63,7 @@ async function one(job) {
     if (!given) row.gaveUp = true;
     else {
       const got = answered(); if (!got) throw new Error('No answer arrived');
-      Object.assign(row, { open: got.open, right: got.right, closedBy: got.closedBy, layers: got.layers, off: got.off, took: got.took, motion: { name: job.motion, ...got.motion }, events: got.trace.length }); writeTrace(job, got);
+      Object.assign(row, { open: got.open, right: got.right, closedBy: got.closedBy, layers: got.layers, off: got.off, took: got.took, motion: { name: job.motion, ...got.motion }, learned: got.learned, events: got.trace.length }); writeTrace(job, got);
       if (got.open) { await page.fill('input[name=text]', 'hello'); await page.click('form > button.go'); await page.waitForSelector('#said[data-ok]'); row.sent = site.orders.length === 1; } else row.sent = false;
     }
   } catch (error) { row.broken = String(error.message ?? error).slice(0, 600); }
