@@ -9,8 +9,8 @@ export default {
   levels: [{ tones: 3, times: 4, wobble: 0, noise: 0 }, { tones: 4, times: 3.5, wobble: .05, noise: .03 }, { tones: 5, times: 3, wobble: .08, noise: .06 }, { tones: 6, times: 2.6, wobble: .1, noise: .1 }, { tones: 7, times: 2.2, wobble: .1, noise: .16 }],
   make({ rng, set, style }) {
     const long = Array.from({ length: set.tones }, () => rng.chance(.5)); if (new Set(long).size === 1) long[rng.int(0, set.tones - 1)] = !long[0]; // one of each at least, or nobody could say what is long
-    const last = long.map(l => 140 * (l ? set.times : 1) * (1 + (rng.next() - .5) * 2 * set.wobble)), sound = new Sound(600 + last.reduce((a, b) => a + b + 300, 0)), f = pitch(style, rng.int(2, 9)); let at = 300;
-    for (const ms of last) { sound.tone(at, ms, f, { timbre: 'reed', loud: .28 }); at += ms + 300; }
+    const last = long.map(l => 140 * (l ? set.times : 1) * (1 + (rng.next() - .5) * 2 * set.wobble)), sound = new Sound(400 + set.tones * (300 + 140 * set.times * (1 + set.wobble))), f = pitch(style, rng.int(2, 9)); let at = 300; // the sound is as long as if all tones were long: its length must not say how many are
+    for (const ms of last) { sound.tone(at, ms, f, { timbre: 'reed', loud: .42 }); at += ms + 300; }
     sound.noise(rng, set.noise);
     return { ask: { key: 'hear-rhythm' }, view: { sound: { src: 'sound', ms: sound.ms }, kind: 'number', length: set.tones }, assets: { sound: wav(sound.samples, RATE) }, truth: { text: long.map(l => (l ? 2 : 1)).join('') } };
   },

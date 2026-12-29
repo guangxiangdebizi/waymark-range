@@ -31,15 +31,16 @@ All layers are recorded for every answer, also after one has failed. `--needs` s
 | Field | Meaning |
 |---|---|
 | `id`, `group`, `mode` | name in kebab-case; one of `GROUPS`; one of `MODES` in `src/families.mjs` |
-| `skills`, `senses`, `instead` | what a visitor has to do (from `SKILLS`); `['sight']`, `['hearing']`, both or none; the id of a family for whoever lacks that sense, `null` for none needed |
+| `skills`, `senses`, `instead` | what a visitor has to do (from `SKILLS`); `['sight']`, `['hearing']`, both or none; the id of a family for whoever lacks that sense, `null` for none needed. Follow it and it ends at words: from seeing to hearing, from hearing to a question told in text, which a screen reader or a line of braille is enough for |
 | `like` | `{ 'benchmark': 'its name for the kind' }` |
 | `levels` | five objects; higher is harder for the reason the numbers name |
 | `atLeast` | least ms a person needs, default 400 |
 | `trace` | `'nothing'` if no movement is expected |
 | `make({ rng, level, set, style, lang, seed, now })` | `set` is the entry of `levels`. Gives `{ ask: { key, values }, view, assets, truth }` |
-| `judge(answer, truth, { took, trace, now, session, id })` | `{ right, off }`; `{ form: false }` if it is no answer at all. `off` says how far off, where that has a meaning |
-| `solve(truth)` | a right answer. The driver acts it out in a browser to show that the kind can be solved and is judged rightly |
+| `judge(answer, truth, { took, trace, now, session, id, client })` | `{ right, off }`; `{ form: false }` if it is no answer at all. `off` says how far off, where that has a meaning |
+| `solve(truth, view, now)` | a right answer. The driver acts it out in a browser to show that the kind can be solved and is judged rightly. If the answer lives on another page (`mail`, `device`), the driver opens that page and goes on only when it can be read there |
 | `guess(view, rng)` | an answer by somebody who does not look, as good as chance gets: from `view` alone |
+| `routes` | paths of its own on the site, for an issuer, an inbox, a second device: `{ '/path': ({ method, body, now, T, rows }) => ({ value, status }) }` for JSON or `{ page, script }` for a page with the title `page.<page>Title`. `rows` is what this visitor was asked and nobody else |
 
 Rules that the tests hold every family to:
 
@@ -49,14 +50,15 @@ Rules that the tests hold every family to:
 4. No answer is much more common than the others: always giving the most common one must not do better than chance does.
 5. Nothing looks like a product of somebody: no logo, no name, no copied layout or picture. Fonts, shapes and things come from `src/shapes.mjs` or are drawn in the family.
 6. All text comes from `i18n/en.json`, `i18n/zh.json` and the parts beside them (`en.<part>.json`), with the same keys in both languages: `name.<id>` and the keys of `ask`. A value of `ask.values` that is a key is put in the visitor's language.
+7. A kind that is about motion shows its answer in no single frame, and the number of its frames does not hint at it. `test/motion.test.mjs` reads the frames back and compares them inside and outside of what is hidden.
 
 ## Answers by mode
 
-`p` stands for a picture: `{ src, w, h }`, or frames under one another `{ src, w, h, frames, step, wait?, once? }` made with `sheet`. `src` is a name in `assets`. Positions are pixels of the picture, whatever size it is shown at.
+`p` stands for a picture: `{ src, w, h }`, or frames under one another `{ src, w, h, frames, step, wait?, once? }` made with `sheet`. A film with `once` begins when it can be seen and gets a button to see it again. `src` is a name in `assets`. Positions are pixels of the picture, whatever size it is shown at.
 
 | Mode | `view` | Answer |
 |---|---|---|
-| `type` | `picture: p` and/or `sound: { src }` and/or `text`, `kind: 'text' \| 'number' \| 'code'` | string |
+| `type` | `picture: p` and/or `sound: { src }` and/or `text`, `kind: 'text' \| 'number' \| 'code'`; `mail` or `device`: path of the page where the answer is, `resend`: path that sends it anew; `trap: [{ name, label, hide, first }]`: hidden fields, their content reaches `judge` as `client.trap` | string |
 | `pick` | `tiles: [p or { say }]`, `columns`; or `board: { picture: p, columns, rows }` with cells over one picture; `many`, `none: true` if nothing may fit; `show: p` for a picture to compare with; `sound`, `text` | list of places, counted from 0 by rows |
 | `point` | `picture: p`, `count` if it is known | `[[x, y], ...]` in order |
 | `slide` | one of `back: p, piece: { src, w, h }, track: [[x, y], ...], turns`; `turning: { src, w, h, turns }`; `frames: p` | 0 to 1 along the way |
@@ -64,5 +66,6 @@ Rules that the tests hold every family to:
 | `swap` | `tiles: [p]`, `columns`; two are exchanged at a time | which tile is at each place |
 | `hold` | `ms` and `shows: 'bar' \| 'nothing'`, or `signal: p` that changes | ms held |
 | `trace` | `picture: p`, `start: [x, y]` | points of the line |
-| `react` | `picture: p` with frames | `[[ms, x, y], ...]` since the start |
-| `check`, `work`, `token` | see `check-box`, `work-hash`, `private-token` | true, a number, a string |
+| `react` | `picture: p` with frames; the keys 1 to 9 press the middle of the ninths of the picture | `[[ms, x, y], ...]` since the start |
+| `check`, `work` | see `check-box`, `work-hash` | true, a number |
+| `token` | `issuer`: path, `type`, `challenge`; the page sends the issuer a nonce and the digest of the challenge | what the issuer gave |

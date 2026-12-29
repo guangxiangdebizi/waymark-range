@@ -12,7 +12,7 @@ export default {
     const each = 260, pause = 620, long = set.tones * each + pause, sound = new Sound(400 + set.tunes * long);
     for (let i = 0; i < set.tunes; i++) (i === odd ? other : tune).forEach((s, k) => sound.tone(300 + i * long + k * each, 220, pitch(style, s), { timbre: 'string', loud: .4 }));
     sound.noise(rng, set.noise);
-    return { ask: { key: 'hear-odd', values: { n: set.tunes } }, view: { sound: { src: 'sound', ms: sound.ms }, tiles: Array.from({ length: set.tunes }, (_, i) => ({ say: String(i + 1) })), columns: set.tunes }, assets: { sound: wav(sound.samples, RATE) }, truth: { chosen: [odd] } };
+    return { ask: { key: 'hear-odd', values: { n: set.tunes } }, view: { sound: { src: 'sound', ms: sound.ms }, tiles: Array.from({ length: set.tunes }, (_, i) => ({ say: String(i + 1) })), columns: set.tunes > 5 ? 3 : set.tunes }, assets: { sound: wav(sound.samples, RATE) }, truth: { chosen: [odd] } };
   },
   judge: (answer, truth) => places(answer, truth.chosen),
   solve: truth => truth.chosen,

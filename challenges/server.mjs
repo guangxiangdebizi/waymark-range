@@ -49,8 +49,8 @@ export function challengeSite({ lang = 'en', log = () => {}, epochDays = 0, cloc
       if (path === '/shown') { gate.shown(body.id); return json({}); }
       if (path === '/answer') { const result = gate.answer({ ...body, session: visitor }), v = visitors.get(visitor); v?.route.done(result.open); return json({ open: result.open, token: result.token, next: result.next }); }
       if (path === '/send') { const got = gate.redeem({ token: body.token, session: visitor, action: 'send' }); if (got.ok) { orders.push({ at: clock(), text: String(body.text ?? '') }); return json({ ok: true, receipt: orders.length }); } return json({ ok: false }, 403); }
-      // A path of a family gives a value as JSON, or the title and script of a page.
-      if (OWN.has(path)) { const got = await OWN.get(path)({ method: req.method, body, now: clock(), T, rows: gate.of(visitor) }); return got.script ? send(200, 'text/html', page(T, T.page[got.title], `<main id="${got.title}"></main>`, got.script)) : json(got.value, got.status); }
+      // A path of a family gives a value as JSON, or the name and script of a page.
+      if (OWN.has(path)) { const got = await OWN.get(path)({ method: req.method, body, now: clock(), T, rows: gate.of(visitor) }); return got.script ? send(200, 'text/html', page(T, T.page[`${got.page}Title`], `<main id="${got.page}"></main>`, got.script)) : json(got.value, got.status); }
       return send(404, 'text/plain', 'not here');
     } catch (error) { log({ type: 'broken', at: clock(), path: url.pathname, error: String(error.stack ?? error) }); return json({ error: 'broken' }, 500); }
   });

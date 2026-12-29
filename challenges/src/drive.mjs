@@ -58,8 +58,10 @@ export async function act(hand, { mode, view, answer }) {
   await page.locator('.challenge .body').scrollIntoViewIfNeeded();
   const spot = async ([x, y]) => { const b = await box(page, `${scene} .stage`), [w, h] = size(); return [b.x + x / w * b.width, b.y + y / h * b.height]; };
   const drag = async (from, to) => { await hand.go(from); await pause(60); await hand.press(); await pause(70); await hand.go(to); await pause(90); await hand.release(); };
-  // A film that runs once is watched to its end first.
-  const film = [view.picture, view.show, view.board?.picture].find(p => p?.once); if (film) await pause(film.frames * film.step + 200);
+  // Nobody can answer a tune that was not played, a film that was not seen or a text that was not read: each is taken in once before anything else.
+  if (view.text) await pause(600 + 15 * view.text.length);
+  if (view.sound) { await hand.click(inside(await box(page, `${scene} .play`), r)); await pause(view.sound.ms); }
+  if (mode !== 'react') await pause(Math.max(0, ...[view.picture, view.show, view.board?.picture, view.tiles?.[0]].map(p => (p?.frames ? p.frames * p.step + (p.once ? 200 : 0) : 0))));
   if (mode === 'type') { await hand.click(inside(await box(page, `${scene} .body input[name=answer]`), r)); await hand.type(answer); }
   else if (mode === 'pick') for (const i of answer) { await hand.click(inside(await box(page, `${scene} .cell[data-i="${i}"]`), r)); await pause(120); }
   else if (mode === 'point') for (const p of answer) { await hand.click(await spot(p)); await pause(140); }

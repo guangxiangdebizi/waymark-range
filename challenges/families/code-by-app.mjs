@@ -26,7 +26,7 @@ export default {
   solve: (truth, _view, now = truth.asked) => codeAt(secretOf(truth, truth.mine), stepOf(truth, now - truth.behind)),
   guess: (_view, rng) => String(rng.int(0, 999_999)).padStart(6, '0'),
   routes: {
-    '/device': () => ({ title: 'device', script: '/elsewhere.js' }),
+    '/device': () => ({ page: 'device', script: '/elsewhere.js' }),
     '/device/codes': ({ rows, now, T }) => {
       const truth = rows.filter(r => r.made.family === 'code-by-app').at(-1)?.made.truth; if (!truth) return { value: { codes: [] } };
       const clock = now - truth.behind; return { value: { clock, codes: truth.names.map((name, i) => ({ name: T.ask({ key: name }), code: codeAt(secretOf(truth, i), stepOf(truth, clock)), left: truth.period - Math.floor(clock / 1000) % truth.period, period: truth.period })) } };

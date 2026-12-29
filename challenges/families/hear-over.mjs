@@ -9,7 +9,7 @@ export default {
   // others: tones of other instruments; loud: how loud they are beside the one that counts; apart: semitones between them and it, at least.
   levels: [{ others: 3, loud: .3, apart: 9, noise: 0 }, { others: 5, loud: .45, apart: 7, noise: .01 }, { others: 7, loud: .6, apart: 5, noise: .03 }, { others: 9, loud: .75, apart: 4, noise: .05 }, { others: 11, loud: .9, apart: 3, noise: .08 }],
   make({ rng, set, style }) {
-    const kinds = rng.shuffle(Object.keys(TIMBRES)), mine = kinds[0], count = rng.int(FEWEST, MOST), slots = MOST + 2, sound = new Sound(1900 + slots * SLOT), at = 1600, level = { flute: .34, bell: .5, reed: .24, string: .42 };
+    const kinds = rng.shuffle(Object.keys(TIMBRES)), mine = kinds[0], count = rng.int(FEWEST, MOST), slots = MOST + 2, sound = new Sound(1900 + slots * SLOT), at = 1600, level = { flute: .3, bell: .44, reed: .21, string: .37 };
     // The one that counts never overlaps itself: every time has its own part of the sound. The number of parts is always the same, so length says nothing.
     sound.tone(300, 420, pitch(style, 6), { timbre: mine, loud: level[mine] });
     for (const s of rng.shuffle([...Array(slots).keys()]).slice(0, count)) sound.tone(at + s * SLOT + rng.int(0, 120), 420, pitch(style, 6), { timbre: mine, loud: level[mine] });

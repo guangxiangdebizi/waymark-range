@@ -24,7 +24,7 @@ export default {
   solve: truth => codeOf(truth, truth.sent.length - 1),
   guess: (view, rng) => Array.from({ length: view.length }, () => rng.int(0, 9)).join(''),
   routes: {
-    '/inbox': () => ({ title: 'inbox', script: '/elsewhere.js' }),
+    '/inbox': () => ({ page: 'inbox', script: '/elsewhere.js' }),
     '/inbox/list': ({ rows, now, T }) => {
       const mails = rows.filter(r => r.made.family === 'code-by-mail').flatMap(({ id, made: { truth } }) => [
         ...truth.sent.map((at, i) => ({ id: `${id}/${i}`, at: at + truth.delay, from: T.ask({ key: 'mail.from' }), subject: T.ask({ key: 'mail.subject' }), text: T.ask({ key: 'mail.text', values: { code: codeOf(truth, i), n: Math.round(truth.good / 1000) } }) })),
