@@ -50,8 +50,10 @@ test('the page behaves as it does without the record: movements, merging, scroll
   }
   t.diagnostic(JSON.stringify(seen));
   for (const list of Object.values(seen)) for (const s of list) { assert.equal(s.merged, 100 + 1, 'every movement arrives'); assert.equal(s.scroll, 300); assert.equal(s.click, 1); assert.equal(s.prevented, 0); assert.equal(s.pointermove, s.mousemove); }
-  const mean = list => list.reduce((n, s) => n + s.pointermove, 0) / list.length;
-  assert.ok(Math.abs(mean(seen.true) - mean(seen.false)) < 8, 'and they are merged as often');
+  // How often they are merged also depends on when each movement reaches the browser: from run to run it differs by up to a seventh
+  // on a busy computer. A listener that does harm (pointerrawupdate, measured on Chrome 159) makes a third fewer events.
+  const mean = list => list.reduce((n, s) => n + s.pointermove, 0) / list.length, [bare, recorded] = [mean(seen.true), mean(seen.false)];
+  assert.ok(Math.abs(bare - recorded) < .25 * Math.max(bare, recorded), `and they are merged as often: ${bare} events without the record, ${recorded} with it`);
 });
 
 test('the page is kept for the back button, and the record goes on afterwards', async () => {
