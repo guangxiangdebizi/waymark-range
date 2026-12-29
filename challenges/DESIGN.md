@@ -48,7 +48,7 @@ Rules that the tests hold every family to:
 3. `solve` is right at every level, for a hundred seeds. A blind guess is not, apart from the chance the report states.
 4. No answer is much more common than the others: always giving the most common one must not do better than chance does.
 5. Nothing looks like a product of somebody: no logo, no name, no copied layout or picture. Fonts, shapes and things come from `src/shapes.mjs` or are drawn in the family.
-6. All text comes from `i18n/en.json` and `i18n/zh.json`: `name.<id>` and the keys of `ask`. A value of `ask.values` that is a key is put in the visitor's language.
+6. All text comes from `i18n/en.json`, `i18n/zh.json` and the parts beside them (`en.<part>.json`), with the same keys in both languages: `name.<id>` and the keys of `ask`. A value of `ask.values` that is a key is put in the visitor's language.
 
 ## Answers by mode
 

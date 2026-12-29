@@ -1,7 +1,8 @@
-import en from '../i18n/en.json' with { type: 'json' };
-import zh from '../i18n/zh.json' with { type: 'json' };
+import { readFileSync, readdirSync } from 'node:fs';
 
-const LANGS = { en, zh };
+// i18n/en.json and any i18n/en.<part>.json beside it. A key that two files give is a mistake.
+const folder = new URL('../i18n/', import.meta.url), read = lang => { const all = {}; for (const f of readdirSync(folder).filter(n => n === `${lang}.json` || (n.startsWith(`${lang}.`) && n.endsWith('.json'))).sort()) for (const [k, v] of Object.entries(JSON.parse(readFileSync(new URL(f, folder), 'utf8')))) { if (Object.hasOwn(all, k)) throw new Error(`Two texts for ${k} in ${lang}`); all[k] = v; } return all; };
+export const LANGS = { en: read('en'), zh: read('zh') };
 /** All text of one language. `ask` puts words into a question; a value that names an entry is that entry, everything else stays. */
 export function words(lang) {
   if (!Object.hasOwn(LANGS, lang)) throw new RangeError('Languages: en, zh');
