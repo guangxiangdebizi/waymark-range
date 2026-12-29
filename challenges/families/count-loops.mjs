@@ -26,7 +26,13 @@ export default {
       }
       return out;
     };
-    let found, breaks; do { breaks = new Map(rng.shuffle(free).slice(0, rng.int(1, Math.ceil(free.length * .55))).map(([x, y]) => [`${x},${y}`, rng.pick(['|', '-'])])); found = bands(breaks); } while (found.length !== wanted);
+    // Some breaks by chance, then one place after another is changed until the number is right. A step away from it is taken now and
+    // then: two bands that cross only one another could never become three otherwise.
+    const breaks = new Map(rng.shuffle(free).slice(0, rng.int(1, Math.ceil(free.length * .4))).map(([x, y]) => [`${x},${y}`, rng.pick(['|', '-'])])); let found = bands(breaks);
+    while (found.length !== wanted) {
+      const at = rng.pick(free).join(), was = breaks.get(at), now = rng.pick(['|', '-', '+']); if (now === '+') breaks.delete(at); else breaks.set(at, now);
+      const got = bands(breaks); if (Math.abs(got.length - wanted) <= Math.abs(found.length - wanted) || rng.chance(.25)) found = got; else if (was) breaks.set(at, was); else breaks.delete(at);
+    }
     const p = ground(rng, style, W, H, .3), hue = rng.int(0, 359), wide = u * .3, dark = hsl(hue, .4, style.dark ? .06 : .16), over = [];
     found.forEach((band, i) => {
       const fill = hsl(hue + (i % set.tones) * 360 / set.tones, .55, style.dark ? .64 : .56), shine = hsl(hue + (i % set.tones) * 360 / set.tones, .5, style.dark ? .8 : .76);
