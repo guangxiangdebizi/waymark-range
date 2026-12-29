@@ -2,7 +2,7 @@ import { Picture } from '../src/paint.mjs';
 import { write } from '../src/shapes.mjs';
 import { ground, guessPlaces, judgePlaces, range, someOf, tones } from '../src/draw-b.mjs';
 
-const W = 150, H = 122;
+const W = 156, H = 122;
 /** Every way from A to B that visits no stop twice, as the number of filled stops on it. `null` when there are more than `most`. */
 function ways(links, filled, from, to, most) { const out = [], go = (at, been, n) => { if (out.length > most) return; if (at === to) { out.push(n); return; } for (const next of links.get(at) ?? []) if (!been.has(next)) go(next, new Set([...been, next]), n + (filled.has(next) ? 1 : 0)); }; go(from, new Set([from]), 0); return out.length > most ? null : out; }
 
@@ -26,8 +26,8 @@ export default {
       }
     };
     for (const i of range(set.maps)) {
-      const { pairs, inside, filled } = map(chosen.includes(i)), p = ground(new Picture(W, H, t.ground), rng, style, .5), shift = range(stops).map(() => [rng.int(-4, 4), rng.int(-5, 5)]);
-      const at = k => (k === A ? [13, H / 2] : k === B ? [W - 13, H / 2] : [40 + (W - 80) * (k % columns) / (columns - 1) + shift[k][0], 18 + (H - 36) * Math.floor(k / columns) / (rows - 1) + shift[k][1]]);
+      const { pairs, inside, filled } = map(chosen.includes(i)), p = ground(new Picture(W, H, t.ground), rng, style, .5), shift = range(stops).map(() => [rng.int(-1, 1) * (columns > 3 ? 2 : 4), rng.int(-5, 5)]);
+      const at = k => (k === A ? [13, H / 2] : k === B ? [W - 13, H / 2] : [36 + (W - 72) * (k % columns) / (columns - 1) + shift[k][0], 18 + (H - 36) * Math.floor(k / columns) / (rows - 1) + shift[k][1]]);
       for (const [a, b] of pairs) p.line([at(a), at(b)], 2.6, t.soft);
       for (const k of inside) { p.circle(...at(k), 7.5, t.ink); if (!filled.has(k)) p.circle(...at(k), 5.2, t.ground); else p.circle(...at(k), 6, t.mark); }
       for (const [k, c] of [[A, 'A'], [B, 'B']]) { const [x, y] = at(k); p.rect(x - 11, y - 12, 22, 24, t.ink); write(p, c, x, y, 11, t.ground, { width: 2 }); } assets[`map${i}`] = p.png();

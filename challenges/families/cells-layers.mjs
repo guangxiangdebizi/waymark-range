@@ -1,6 +1,6 @@
 import { Picture, hsl, moved } from '../src/paint.mjs';
 import { SHAPES } from '../src/shapes.mjs';
-import { ground, guessPlaces, judgePlaces, range, someOf, stacked, tones } from '../src/draw-b.mjs';
+import { ground, guessPlaces, judgePlaces, plain, range, someOf, stacked, tones } from '../src/draw-b.mjs';
 
 const SIZE = 100, NAMES = ['circle', 'square', 'triangle', 'star', 'cross', 'heart', 'moon'], FRONT = NAMES.filter(n => n !== 'moon'); // a moon in front would lie on hardly anything
 /** One shape in front, several half hidden behind it. A picture fits when the front one is right and, from level 3, when the number of a kind behind it is right too. */
@@ -15,13 +15,21 @@ export default {
       const fits = chosen.includes(i), wrongTop = !fits && rng.chance(.4), front = wrongTop ? rng.pick([under, ...rest].filter(k => FRONT.includes(k))) : top;
       // A wrong picture has another shape in front, or another number of the kind behind it. Without a count "one behind it" means any number.
       let many = set.count ? n : rng.int(1, set.behind); if (!fits && !wrongTop) { if (set.count) { do many = rng.int(0, set.behind); while (many === n); } else many = 0; }
-      const kinds = rng.shuffle([...Array(many).fill(under), ...Array.from({ length: set.behind - many }, () => rng.pick([top, ...rest].filter(k => k !== front)))]); let stack, best = -1;
-      for (let tries = 0; tries < 40; tries++) {
-        const from = rng.next() * 7, size = set.behind > 4 ? 13 : 15, next = [...kinds.map((name, k) => { const a = from + (k + (rng.next() - .5) * .25) / set.behind * 2 * Math.PI, far = rng.int(24, 32); return { name, x: SIZE / 2 + far * Math.cos(a), y: SIZE / 2 + far * Math.sin(a), size, turn: (rng.next() - .5) * .5 }; }), { name: front, x: SIZE / 2, y: SIZE / 2, size: 25, turn: (rng.next() - .5) * .4 }];
-        // The front one lies on every other, so that none is merely beside it.
-        const { seen, under } = stacked(SIZE, SIZE, next.map(s => moved(SHAPES[s.name], s.x, s.y, { scale: s.size, turn: s.turn }))), worst = Math.min(...seen) - range(set.behind).filter(k => under(k, set.behind) < .05).length;
-        if (!stack || worst > best) { best = worst; stack = next; } if (best >= set.left) break;
-      }
+      const kinds = rng.shuffle([...Array(many).fill(under), ...Array.from({ length: set.behind - many }, () => rng.pick([top, ...rest].filter(k => k !== front)))]);
+      // Each one behind is moved until the front one covers it a little, and leaves enough of it and of its corners to name and count it.
+      const line = q => moved(SHAPES[q.name], q.x, q.y, { scale: q.size, turn: q.turn }), over = { name: front, x: SIZE / 2, y: SIZE / 2, size: 25, turn: (rng.next() - .5) * .4 }, from = rng.next() * 7, stack = [];
+      kinds.forEach((name, k) => {
+        let best = null;
+        for (let tries = 0; tries < 60; tries++) {
+          const a = from + (k + (rng.next() - .5) * .3) / set.behind * 2 * Math.PI, far = rng.int(23, 33), q = { name, x: SIZE / 2 + far * Math.cos(a), y: SIZE / 2 + far * Math.sin(a), size: set.behind > 4 ? 13 : 15, turn: (rng.next() - .5) * .7 };
+          // What costs little is asked first: how near the last ones are, then the corners, and the area only when it still matters.
+          const lines = [line(q), line(over)], near = Math.min(...stack.map(o => Math.hypot(o.x - q.x, o.y - q.y) / q.size - 1.7), 0); let worth = near + (plain(lines, .5) ? 0 : -.5);
+          if (!best || worth > best.worth) { const { seen, under } = stacked(SIZE, SIZE, lines); worth += Math.min(seen[0] - set.left, 0) + Math.min(under(0, 1) - .06, 0) * 9; }
+          if (!best || worth > best.worth) best = { worth, q }; if (best.worth === 0) break;
+        }
+        stack.push(best.q);
+      });
+      stack.push(over);
       const p = ground(new Picture(SIZE, SIZE, t.ground), rng, style, .5);
       stack.forEach((s, k) => { const o = moved(SHAPES[s.name], s.x, s.y, { scale: s.size, turn: s.turn }), h = first + (set.hues === 1 ? 0 : rng.int(0, set.hues - 1) * 360 / set.hues); p.polygon(o, hsl(h, .5, (style.dark ? .48 : .6) + (k === set.behind ? .14 : 0))).line([...o, o[0]], 2, t.ink); }); assets[`tile${i}`] = p.png();
     }

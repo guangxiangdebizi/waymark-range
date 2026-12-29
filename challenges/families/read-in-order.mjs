@@ -12,7 +12,7 @@ export default {
   make({ rng, set, style }) {
     const t = tones(style), p = ground(new Picture(W, H, t.ground), rng, style, .7), letters = rng.shuffle(LETTERS).slice(0, set.letters + set.bare), places = rng.shuffle(range(10)); let number = 0;
     letters.forEach((c, i) => {
-      const x = 31 + (places[i] % 5) * 62 + rng.int(-4, 4), y = 48 + Math.floor(places[i] / 5) * 94 + rng.int(-10, 10);
+      const x = 29 + (places[i] % 5) * 60 + rng.int(-4, 4), y = 48 + Math.floor(places[i] / 5) * 94 + rng.int(-10, 10);
       p.circle(x, y, 25, t.panel); write(p, c, x - 3, y - 2, 24, t.ink, { turn: (rng.next() - .5) * 2 * set.turn });
       if (i >= set.letters) return;
       number += rng.int(1, set.skip); const digits = String(number), bx = x + 19, by = y + 19;

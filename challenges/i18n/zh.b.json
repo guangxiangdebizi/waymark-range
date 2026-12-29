@@ -56,7 +56,7 @@
   "name.turn-solid": "换个角度看积木",
   "turn-solid": "选出所有从别的角度看上方同一个积木的图片，镜像不算。",
   "name.cells-behind": "最底层是什么",
-  "cells-behind": "选出所有最底层是{what}的图片，也就是被其他图形压在最后面的那个。",
+  "cells-behind": "选出所有最底层图形是{what}的图片。最底层就是被其他图形压在最后面的那个。",
   "name.cells-layers": "前面和后面",
   "cells-layers": "选出所有最前面是{top}、后面有{under}的图片。",
   "cells-layers.count": "选出所有最前面是{top}、后面正好有 {n} 个{under}的图片。",

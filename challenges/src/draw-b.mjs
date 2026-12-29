@@ -33,6 +33,12 @@ export function stacked(w, h, outlines) {
   const count = f => { let n = 0; for (let i = 0; i < W * H; i++) if (f(i)) n++; return n; }, whole = masks.map(m => Math.max(1, count(i => m[i])));
   return { seen: masks.map((m, k) => { const above = masks.slice(k + 1); return count(i => m[i] && !above.some(a => a[i])) / whole[k]; }), under: (a, b) => count(i => masks[a][i] && masks[b][i]) / whole[a] };
 }
+const inside = (o, [x, y]) => { let into = false; for (let i = 0, j = o.length - 1; i < o.length; j = i++) if ((o[j][1] > y) !== (o[i][1] > y) && x < o[j][0] + (y - o[j][1]) / (o[i][1] - o[j][1]) * (o[i][0] - o[j][0])) into = !into; return into; };
+/** Whether the hindmost outline can still be named: at most `part` of its corners, or one, lie under the others. Area alone does not say it: a cross without two arms is a bar, a moon without its horns a circle. */
+export function plain([o, ...above], part) {
+  const sharp = o.filter(([x, y], i) => { const [a, b] = o.at(i - 1), [c, d] = o[(i + 1) % o.length], turn = Math.abs(Math.atan2(d - y, c - x) - Math.atan2(y - b, x - a)); return Math.min(turn, 2 * Math.PI - turn) > .6; });
+  return !sharp.length || sharp.filter(p => above.some(a => inside(a, p))).length <= Math.max(1, part * sharp.length);
+}
 /** A plain box on whole pixels: many of them, and none needs soft edges. */
 export const block = (p, x, y, w, h, fill) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) p.dot(Math.round(x) + i, Math.round(y) + j, fill); return p; };
 

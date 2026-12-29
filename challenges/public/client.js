@@ -109,11 +109,11 @@ export class Challenge {
         place(0); body.append(stage, rail);
       },
       drag: (body, v) => {
-        const stage = at(h('div.stage'), { width: `${v.back.w}px` }), spots = v.items.map(i => [i.x, i.y]); stage.append(this.#picture(v.back));
+        const stage = at(h('div.stage'), { width: `${v.back.w}px` }), spots = v.items.map(i => [i.x, i.y]); let top = 0; stage.append(this.#picture(v.back));
         v.items.forEach((item, i) => {
           const el = h('button.item', { type: 'button', 'data-i': i, 'aria-label': item.say ?? `${i + 1}` }, h('img', { src: item.src, alt: '', draggable: 'false' })); let from = null;
           const place = (x, y) => { spots[i] = [clamp(x, 0, v.back.w), clamp(y, 0, v.back.h)]; at(el, { left: `${spots[i][0] / v.back.w * 100}%`, top: `${spots[i][1] / v.back.h * 100}%`, width: `${item.w / v.back.w * 100}%` }); }, keep = () => { this.value = spots.map(p => p.map(n => Math.round(n * 10) / 10)); };
-          this.#drag(el, { scale: () => stage.getBoundingClientRect().width / v.back.w, start: () => { from = [...spots[i]]; stage.append(el); }, move: (dx, dy) => place(from[0] + dx, from[1] + dy), end: keep });
+          this.#drag(el, { scale: () => stage.getBoundingClientRect().width / v.back.w, start: () => { from = [...spots[i]]; at(el, { zIndex: ++top }); } /* on top by its style: put in anew it would lose the pointer and the focus */, move: (dx, dy) => place(from[0] + dx, from[1] + dy), end: keep });
           el.addEventListener('keydown', e => { const step = e.shiftKey ? 20 : 4, way = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key]; if (way) { e.preventDefault(); place(spots[i][0] + way[0], spots[i][1] + way[1]); keep(); } });
           place(item.x, item.y); stage.append(el);
         });
