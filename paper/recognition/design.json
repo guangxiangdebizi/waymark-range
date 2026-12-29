@@ -1,0 +1,119 @@
+{
+  "study": "e5b-first-answer",
+  "truthVersion": 1,
+  "samplesPerCell": { "test": 20, "dev": 4 },
+  "timeoutMs": 10000,
+  "tolerance": { "gapPx": 5, "pointPx": 24 },
+  "alphabet": "ACDEFGHJKLMNPQRTUVWXY34679",
+  "neverTogether": {
+    "characters": [["\u65e5", "\u76ee", "\u7530"], ["\u5927", "\u5929"], ["\u571f", "\u4e0a"], ["\u6728", "\u79be", "\u7c73"], ["\u5200", "\u529b"], ["\u706b", "\u5c0f"], ["\u77f3", "\u53f3"]],
+    "tiles": [["6", "9"], ["M", "W"], ["N", "Z"], ["L", "V", "7"], ["C", "G"], ["U", "V"], ["P", "R"], ["X", "Y"], ["E", "F"]]
+  },
+  "sources": {
+    "text": {
+      "type": {
+        "test": { "templates": ["level", "tilt"], "assets": ["calibrib", "cambriab", "constanb", "candarab", "consolab", "palab", "segoeuib", "tahomabd"] },
+        "dev": { "templates": ["arch"], "assets": ["arialbd", "georgiab", "courbd", "verdanab"] },
+        "levels": [
+          { "chars": 4, "turn": 5, "shift": 2, "overlap": 0, "lines": 0, "dots": 0 },
+          { "chars": 4, "turn": 10, "shift": 3, "overlap": 0, "lines": 2, "dots": 40 },
+          { "chars": 5, "turn": 16, "shift": 4, "overlap": 0.04, "lines": 3, "dots": 80 },
+          { "chars": 5, "turn": 22, "shift": 5, "overlap": 0.08, "lines": 5, "dots": 120 },
+          { "chars": 6, "turn": 28, "shift": 6, "overlap": 0.12, "lines": 6, "dots": 160 }
+        ]
+      },
+      "stroke": {
+        "test": { "templates": ["sine", "slope"], "assets": ["skeleton-round"] },
+        "dev": { "templates": ["flat"], "assets": ["skeleton-segment"] },
+        "levels": [
+          { "chars": 4, "warp": 0.5, "contrast": 0.8, "clouds": 0.1, "curves": 0 },
+          { "chars": 4, "warp": 1.2, "contrast": 0.7, "clouds": 0.2, "curves": 1 },
+          { "chars": 5, "warp": 1.9, "contrast": 0.6, "clouds": 0.3, "curves": 1 },
+          { "chars": 5, "warp": 2.6, "contrast": 0.5, "clouds": 0.4, "curves": 2 },
+          { "chars": 6, "warp": 3.2, "contrast": 0.42, "clouds": 0.45, "curves": 2 }
+        ]
+      },
+      "matrix": {
+        "test": { "templates": ["shear", "keystone"], "assets": ["dots-5x7"] },
+        "dev": { "templates": ["plain"], "assets": ["dots-5x5"] },
+        "levels": [
+          { "chars": 4, "lean": 0.05, "missing": 0, "spread": 0.05, "field": 0 },
+          { "chars": 4, "lean": 0.12, "missing": 0.02, "spread": 0.12, "field": 0.12 },
+          { "chars": 5, "lean": 0.2, "missing": 0.04, "spread": 0.2, "field": 0.18 },
+          { "chars": 5, "lean": 0.28, "missing": 0.07, "spread": 0.26, "field": 0.22 },
+          { "chars": 6, "lean": 0.35, "missing": 0.1, "spread": 0.3, "field": 0.26 }
+        ]
+      }
+    },
+    "gap": {
+      "shapes": {
+        "test": { "templates": ["hills", "blocks"], "assets": ["hexagon", "shield", "trapezoid"] },
+        "dev": { "templates": ["bubbles"], "assets": ["square", "octagon"] },
+        "levels": [
+          { "shade": 0.55, "rim": 1, "marks": 12, "grain": 0, "drift": 0 },
+          { "shade": 0.45, "rim": 0.7, "marks": 20, "grain": 2, "drift": 0 },
+          { "shade": 0.35, "rim": 0.4, "marks": 28, "grain": 4, "drift": 0.04 },
+          { "shade": 0.27, "rim": 0, "marks": 36, "grain": 6, "drift": 0.08 },
+          { "shade": 0.2, "rim": 0, "marks": 44, "grain": 9, "drift": 0.12 }
+        ]
+      },
+      "relief": {
+        "test": { "templates": ["contours", "ridges"], "assets": ["blob-2", "blob-3"] },
+        "dev": { "templates": ["clouds"], "assets": ["blob-4"] },
+        "levels": [
+          { "shade": 0.55, "rim": 1, "detail": 2.2, "grain": 0, "feather": 0.5 },
+          { "shade": 0.48, "rim": 0.7, "detail": 2.05, "grain": 2, "feather": 0.8 },
+          { "shade": 0.42, "rim": 0.4, "detail": 1.9, "grain": 4, "feather": 1.2 },
+          { "shade": 0.36, "rim": 0, "detail": 1.75, "grain": 6, "feather": 1.6 },
+          { "shade": 0.3, "rim": 0, "detail": 1.6, "grain": 8, "feather": 2 }
+        ]
+      },
+      "mosaic": {
+        "test": { "templates": ["cells", "triangles"], "assets": ["star", "plus", "arrowhead"] },
+        "dev": { "templates": ["bricks"], "assets": ["diamond"] },
+        "levels": [
+          { "shade": 0.65, "rim": 1, "cells": 60, "grain": 0, "joint": 1.2 },
+          { "shade": 0.57, "rim": 0.7, "cells": 100, "grain": 2, "joint": 1.1 },
+          { "shade": 0.5, "rim": 0.4, "cells": 150, "grain": 4, "joint": 1 },
+          { "shade": 0.43, "rim": 0, "cells": 200, "grain": 6, "joint": 0.8 },
+          { "shade": 0.36, "rim": 0, "cells": 260, "grain": 8, "joint": 0.6 }
+        ]
+      }
+    },
+    "ordered": {
+      "characters": {
+        "test": { "templates": ["grid", "stagger"], "assets": ["msyhbd", "msjhbd", "YuGothB"] },
+        "dev": { "templates": ["scatter"], "assets": ["simsun", "msgothic"] },
+        "levels": [
+          { "targets": 3, "others": 1, "turn": 6, "clutter": 6, "depth": 0.75 },
+          { "targets": 3, "others": 2, "turn": 14, "clutter": 14, "depth": 0.65 },
+          { "targets": 4, "others": 2, "turn": 22, "clutter": 22, "depth": 0.55 },
+          { "targets": 4, "others": 3, "turn": 30, "clutter": 30, "depth": 0.47 },
+          { "targets": 5, "others": 3, "turn": 38, "clutter": 38, "depth": 0.4 }
+        ]
+      },
+      "icons": {
+        "test": { "templates": ["ring", "fan"], "assets": ["star", "heart", "moon", "house", "fish", "bolt", "flag", "cup", "key", "umbrella", "leaf", "bell"] },
+        "dev": { "templates": ["rows"], "assets": ["cross", "arrow", "hourglass", "crown", "ring", "tee", "stairs", "wedge", "drop", "bars"] },
+        "levels": [
+          { "targets": 3, "others": 1, "turn": 6, "scale": 0.05, "texture": 0.05, "depth": 0.75 },
+          { "targets": 3, "others": 2, "turn": 14, "scale": 0.1, "texture": 0.1, "depth": 0.65 },
+          { "targets": 4, "others": 2, "turn": 22, "scale": 0.14, "texture": 0.16, "depth": 0.55 },
+          { "targets": 4, "others": 3, "turn": 30, "scale": 0.18, "texture": 0.22, "depth": 0.47 },
+          { "targets": 5, "others": 3, "turn": 38, "scale": 0.22, "texture": 0.28, "depth": 0.4 }
+        ]
+      },
+      "tiles": {
+        "test": { "templates": ["hex", "columns"], "assets": ["skeleton-round"] },
+        "dev": { "templates": ["diagonal"], "assets": ["skeleton-segment"] },
+        "levels": [
+          { "targets": 3, "others": 1, "turn": 6, "contrast": 0.75, "weave": 0.05 },
+          { "targets": 3, "others": 2, "turn": 14, "contrast": 0.62, "weave": 0.1 },
+          { "targets": 4, "others": 2, "turn": 22, "contrast": 0.52, "weave": 0.15 },
+          { "targets": 4, "others": 3, "turn": 30, "contrast": 0.44, "weave": 0.2 },
+          { "targets": 5, "others": 3, "turn": 38, "contrast": 0.38, "weave": 0.25 }
+        ]
+      }
+    }
+  }
+}
