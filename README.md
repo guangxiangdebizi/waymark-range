@@ -17,7 +17,7 @@
 
 **[Paper experiments](paper/README.md)** · Compare complete tool replies, measure the same task under different read policies, freeze full benchmark schedules and verify reliability and field evidence. Runs and participant records stay outside Git.
 
-**New on main:** The [challenge range](challenges/README.md): KINDS kinds of verification challenge drawn here from seeds, five levels each, with looks that change over time. Every layer between the question and the receipt is scored apart, and people, models and hands can be measured on the same frozen questions. [Generators against detectors](paper/generation/README.md): pointer and typing models judged only by detectors taught anew on people neither side has met.
+**New on main:** The [challenge range](challenges/README.md): 77 kinds of verification challenge drawn here from seeds, five levels each, with looks that change over time. Every layer between the question and the receipt is scored apart, and people, models and hands can be measured on the same frozen questions. [Generators against detectors](paper/generation/README.md): pointer and typing models judged only by detectors taught anew on people neither side has met.
 
 [Run a time-aware campaign](work/CAMPAIGNS.md) to test a return visit before, at or after expiry. Compare builds on the same jobs and separate failure-triggered runs from held-out seeds. [Try the local verification study](study/README.md) to compare visual and text exercises with fixed or adaptive guidance. [Methods and evidence limits](docs/experiments.md).
 
