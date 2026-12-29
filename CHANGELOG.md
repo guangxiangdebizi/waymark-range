@@ -6,7 +6,9 @@
 - Add [first-answer recognition](paper/recognition/README.md) (E5b): 900 pictures drawn here in three kinds, frozen components, one question each, and counts that keep refusals and unknown outcomes. Offline only.
 - Add the [challenge range](challenges/README.md): 77 kinds of challenge drawn or composed from seeds, five levels, looks that change by epoch, and counterparts for the kinds of four published benchmarks (`run.mjs --coverage`). A gate records eight layers for each answer and five for each token. Plans may stay fixed, rise or adapt.
 - Add frozen sets (`challenges/set.mjs`): questions and key apart, digests, one first answer for each question, intervals over kinds and differences on the same questions. Recorded answers can be taken to the form by different hands, and people can be given the same questions in a study with consent and withdrawal.
-- Add [generators against detectors](paper/generation/README.md) (E4) for pointer movements and typing, with people split by a digest, sealed people for named milestones and re-recording in a real browser.
+- Let agents act on the challenge pages themselves: from pictures of the page in the browser of the range (`--answers acts:...`), or with a browser of their own at addresses of a frozen set (`server.mjs --visits`). Both stand beside the answers on paper in one score.
+- Add [generators against detectors](paper/generation/README.md) (E4) for pointer movements and typing, with people split by a digest, sealed people for named milestones and re-recording in a real browser. Detectors are asked after one, two, three and six movements, one by one and as one hand, and can judge what the challenge range recorded.
+- A held button's bar is a film: the page was told the time before, and a model that sees only pictures could not know it.
 - The test of merged pointer events in the arena compares relative differences: it failed at random on busy computers.
 
 - Add 12 quote-revisit jobs and six draft-interruption jobs for Waymark and Playwright. Check the decision, state transition, requests and actual writes separately.

@@ -82,10 +82,17 @@ export function question(row) {
 }
 
 /** Asks and waits for as long as it takes. `fetch` gives up after five minutes without a word, and a model that thinks may need longer. */
-const post = (url, headers, body) => new Promise((resolve, reject) => {
+export const post = (url, headers, body) => new Promise((resolve, reject) => {
   const to = new URL(url), req = (to.protocol === 'https:' ? https : http)(to, { method: 'POST', headers: { ...headers, 'content-length': Buffer.byteLength(body) } }, res => { const parts = []; res.on('data', d => parts.push(d)); res.on('error', reject); res.on('end', () => resolve({ status: res.statusCode, text: Buffer.concat(parts).toString('utf8') })); });
   req.on('error', reject); req.end(body);
 });
+
+export async function complete({ url, key, model, options, messages }) {
+  const got = await post(`${url.replace(/\/$/, '')}/chat/completions`, { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) }, JSON.stringify({ ...options, model, messages }));
+  // An error of the service is not a wrong answer: whoever asks must hear of it.
+  if (got.status !== 200) throw new Error(`The model's service answered ${got.status}`);
+  const data = JSON.parse(got.text), first = data.choices?.[0]; return { said: first?.message?.content ?? '', ended: first?.finish_reason ?? null, thought: first?.message?.reasoning_content ?? null, usage: data.usage ?? null, reported: data.model ?? null };
+}
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   const { MODEL_URL: url, MODEL_NAME: model, MODEL_KEY: key, MODEL_LOG: log, MODEL_OPTIONS: more = '{}' } = process.env, options = JSON.parse(more);
@@ -95,10 +102,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     const row = JSON.parse(line), { messages, hears } = question(row), began = Date.now(); let answer = null, raw = null, note = {};
     if (hears) note = { skipped: 'sound' };
     else {
-      const got = await post(`${url.replace(/\/$/, '')}/chat/completions`, { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) }, JSON.stringify({ ...options, model, messages }));
-      // An error of the service is not a wrong answer: whoever asks must hear of it.
-      if (got.status !== 200) throw new Error(`The model's service answered ${got.status}`);
-      const data = JSON.parse(got.text), said = data.choices?.[0]?.message?.content ?? ''; raw = read(said); answer = meant(row.mode, row.view, raw); note = { raw, said, ended: data.choices?.[0]?.finish_reason ?? null, thought: data.choices?.[0]?.message?.reasoning_content ?? null, usage: data.usage ?? null, reported: data.model ?? null };
+      const got = await complete({ url, key, model, options, messages }); raw = read(got.said); answer = meant(row.mode, row.view, raw); note = { raw, ...got };
     }
     if (log) appendFileSync(log, `${JSON.stringify({ family: row.family, level: row.level, mode: row.mode, model, options, ms: Date.now() - began, answer, ...note })}\n`);
     console.log(JSON.stringify({ id: row.id, answer }));

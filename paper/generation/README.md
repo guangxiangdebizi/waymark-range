@@ -50,14 +50,15 @@ python study.py paths $A && node replay.mjs --paths ../../out/e4/paths.jsonl --o
 python study.py judge $A --moves ../../out/e4/seen.jsonl --tag browser
 ```
 
-`study.py bank` writes the movements for the [challenge range](../../challenges/README.md), where the same right answer is given by different hands. `study.py sealed --milestone NAME` is for the end. `keys.py` does the same for typing: how long keys are held and when the next one goes down.
+`study.py bank` writes the movements for the [challenge range](../../challenges/README.md), where the same right answer is given by different hands; `study.py judge --traces` then judges what that run recorded. `keys.py` does the same for typing: how long keys are held and when the next one goes down. `sealed --milestone NAME`, for both, is for the end.
 
 ## Read
 
 - **auc** 0.5: the detector cannot tell; 1.0: it always can. The interval is over persons, not over movements.
 - **found_at_5**: share found by a limit that 5% of people pass, chosen on people set aside.
 - `taught_on` = `shown`: the detector knew this generator. `taught_on` ≠ `shown`: what it says about one it never met.
-- **visit**: six movements judged together. A site sees more than one.
+- **visit**: what a detector said of six movements, averaged. A site sees more than one.
+- **For how long** is in `...-soon.csv`: the same after 1, 2, 3 and 6 movements of a visit, or 1, 2, 5 and 10 pieces of a typist. `how` = `mean` averages what was said of each piece. `how` = `hand` is a detector taught on the pieces together: how much every number varies from piece to piece. Movements that pass one by one need not pass as one person.
 - `shapes` in the JSON: distance of each measurable number from people's, beside the distance between two halves of the people.
 - `copies` in `moves.json`: share of movements closer to a recorded one than 1% of people's are. Well above 0.01 means learned by heart.
 

@@ -21,6 +21,7 @@
   "page.nothing": "还没有作答。",
   "page.open": "通过，可以发送了。",
   "page.closed": "没有通过，请再试一次。",
+  "page.over": "没有通过，这次访问到此结束。",
   "page.late": "已超时，请换一题。",
   "page.play": "播放",
   "page.begin": "开始",

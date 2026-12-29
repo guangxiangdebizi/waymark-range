@@ -52,11 +52,40 @@ node set.mjs score --set ../out/set1                               # scores.md a
 - `models/chat.mjs` speaks OpenAI's chat format, which many services and local programs understand. It uses the same words for every model. It cannot hear, so it gives up on sounds, and the score says how often.
 - A model should fail at the challenge and not at its form. Films are sent frame by frame, small pictures enlarged, positions asked for from 0 to 1000 across and down. `0` for a list of one is taken as `[0]`. The log keeps what the model said beside what was made of it. `MODEL_OPTIONS` adds fields to the request, for example `{"temperature":0}`.
 
-Then let hands take the answers to the form. One line for each pair of answer and hand:
+## The same answers from different hands
+
+Let hands take the answers to the form. One line for each pair of answer and hand:
 
 ```bash
 node run.mjs --set ../out/set1 --answers set:../out/set1/mymodel,solve --motions curve,bank:people.json,bank:generated.json --out ../out/cross
 ```
+
+The rules of the gate are the simple end of the scale. Detectors that are taught on what this run recorded are the other end:
+
+```bash
+python ../paper/generation/study.py judge --out ../out/e4 --traces ../out/cross/traces.jsonl --tag challenges
+```
+
+A bank is divided by the people it was recorded from, and a kind of challenge is only given movements of one part. So a detector is judged on kinds and people that it was not taught on.
+
+## Agents that act on the page themselves
+
+On paper a model says where the gap is. On the page it has to drag the knob, look, and correct itself, and a film does not wait for it. The distance between the two says how much is lost between knowing and doing.
+
+In the browser of the range, an agent gets a picture of the page and says one thing to do a turn: click, drag, press now and let go later, hold, type, scroll, watch several pictures in a row, or give up. It is given no elements, no question as text and no truth.
+
+```bash
+MODEL_URL=... MODEL_NAME=... node run.mjs --set ../out/set1 --answers "acts:node models/agent.mjs" --as mymodel --steps 20 --out ../out/acts
+```
+
+An agent with a browser of its own, for example Waymark with a model behind it, gets addresses instead:
+
+```bash
+node server.mjs --set ../out/set1 --visits ../out/agents     # GET /visits?as=myagent lists what myagent has not answered yet
+node run.mjs --report --out ../out/agents                    # how far everybody came, layer by layer
+```
+
+`node set.mjs score --set ../out/set1 --visits ../out/acts,../out/agents` puts both beside the answers on paper, on the same questions. The first answer counts. An address names a question by its digest and never by its seed. There are 15 minutes for an answer unless `--within` gives other seconds; the time taken is recorded.
 
 ## People on the same questions
 

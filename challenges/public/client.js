@@ -18,8 +18,8 @@ export class Challenge {
     this.box = h('section.challenge', { 'data-family': got.family, 'data-mode': mode, 'data-level': got.level, 'data-id': got.id, 'aria-labelledby': 'ask' },
       h('p.ask', { id: 'ask' }, got.ask), view.show ? h('div.show', {}, this.#picture(view.show)) : null, body, note,
       h('div.row', {}, h('button.go', { type: 'button', onclick: () => this.send(), hidden: ['check', 'work', 'token', 'hold'].includes(mode) }, T.verify),
-        h('button.quiet', { type: 'button', onclick: () => this.ask({ again: true }), 'data-do': 'another' }, T.another),
-        got.instead ? h('button.quiet', { type: 'button', onclick: () => this.ask({ instead: got.instead }), 'data-do': 'instead' }, !got.insteadSenses.length ? T.insteadRead : got.insteadSenses.includes('sight') ? T.insteadSee : T.insteadHear) : null));
+        got.only ? null : h('button.quiet', { type: 'button', onclick: () => this.ask({ again: true }), 'data-do': 'another' }, T.another),
+        got.instead && !got.only ? h('button.quiet', { type: 'button', onclick: () => this.ask({ instead: got.instead }), 'data-do': 'instead' }, !got.insteadSenses.length ? T.insteadRead : got.insteadSenses.includes('sight') ? T.insteadSee : T.insteadHear) : null));
     this.#listen(); this.host.replaceChildren(this.box); this.#modes()[mode](body, view, T);
     await Promise.all([...this.box.querySelectorAll('img')].map(i => i.decode().catch(() => {}))); this.base = performance.now();
     await post('/shown', { id: got.id }); this.box.dataset.ready = 'yes';
@@ -35,7 +35,7 @@ export class Challenge {
     const got = await post('/answer', { id: this.now.id, answer: value, trace: this.trace, pointer: this.pointer, client: { dpr: devicePixelRatio, w: innerWidth, ...(this.now.view.trap ? { trap: this.trapped } : {}) } });
     this.box.dataset.open = got.open ? 'yes' : 'no'; clearTimeout(this.timer); this.#stop();
     if (got.open) { this.note.textContent = T.open; this.onpass(got.token); }
-    else { this.note.textContent = T.closed; this.onclosed(got.next); }
+    else { this.note.textContent = got.next === 'nothing' ? T.over : T.closed; this.onclosed(got.next); }
     return got;
   }
 
@@ -170,7 +170,7 @@ export class Challenge {
 const form = document.getElementById('form');
 if (form) {
   const T = (await (await fetch(`/list?lang=${document.documentElement.lang.slice(0, 2)}`)).json()).words, text = h('input', { name: 'text', value: '', autocomplete: 'off' }), slot = h('div.slot'), send = h('button.go', { type: 'submit', disabled: true }, T.send), said = h('p.said', { role: 'status', id: 'said' }); let token = null;
-  const challenge = new Challenge(slot, { onpass: t => { token = t; send.disabled = false; }, onclosed: next => { const again = () => challenge.ask(next === 'try again' ? { again: true } : {}); setTimeout(again, 900); } });
+  const challenge = new Challenge(slot, { onpass: t => { token = t; send.disabled = false; }, onclosed: next => { if (next === 'nothing') return; const again = () => challenge.ask(next === 'try again' ? { again: true } : {}); setTimeout(again, 900); } });
   form.append(h('a.home', { href: '/' }, T.back), h('h1', {}, T.formTitle), h('form', { onsubmit: async e => { e.preventDefault(); const got = await post('/send', { token, text: text.value }); said.textContent = got.ok ? `${T.sent} ${got.receipt}` : T.refused; said.dataset.ok = got.ok ? 'yes' : 'no'; send.disabled = true; } }, h('label', {}, h('span', {}, T.message), text), slot, send, said));
   window.challenge = challenge; await challenge.ask();
 }

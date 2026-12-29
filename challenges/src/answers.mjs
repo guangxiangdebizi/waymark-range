@@ -1,6 +1,7 @@
 // Where answers come from. `solve` knows the truth and shows that a challenge can be passed; `guess` looks at nothing. Anything
 // else is a program of the operator: it gets what a visitor sees and says what it would answer. It never gets the truth.
 //   command:<program>     asked while the page is open
+//   acts:<program>        drives the page itself, one act a turn, from pictures of it (src/agent.mjs)
 //   set:<folder>/<name>   what somebody said to a frozen set (set.mjs), said again: the same answer for every hand
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
@@ -38,8 +39,8 @@ export async function answers(names) {
   for (const name of names) {
     if (out[name]) continue;
     if (name.startsWith('set:')) { out[name] = said(name.slice(4)); continue; }
-    if (!name.startsWith('command:')) throw new RangeError(`Answers: solve, guess, command:<program> or set:<folder>/<name>, not ${name}`);
-    const p = program(name.slice(8)); open.push(p);
+    const [, kind, command] = /^(command|acts):(.+)$/s.exec(name) ?? []; if (!kind) throw new RangeError(`Answers: solve, guess, command:<program>, acts:<program> or set:<folder>/<name>, not ${name}`);
+    const p = program(command); open.push(p); if (kind === 'acts') { out[name] = Object.assign(turn => p.ask(turn), { acts: true }); continue; }
     out[name] = async ({ made, page, ask }) => p.ask(asLine(made, ask, (await page.locator('.challenge').screenshot()).toString('base64')));
   }
   out.close = async () => { for (const p of open) p.close(); };

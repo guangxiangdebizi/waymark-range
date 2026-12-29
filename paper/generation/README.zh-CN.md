@@ -50,14 +50,15 @@ python study.py paths $A && node replay.mjs --paths ../../out/e4/paths.jsonl --o
 python study.py judge $A --moves ../../out/e4/seen.jsonl --tag browser
 ```
 
-`study.py bank` 把动作导出给[验证题靶场](../../challenges/README.zh-CN.md)，让不同的手给出同一个正确答案。`study.py sealed --milestone 名称` 留到最后用。`keys.py` 对打字做同样的事：每个键按多久，下一个键什么时候按下。
+`study.py bank` 把动作导出给[验证题靶场](../../challenges/README.zh-CN.md)，让不同的手给出同一个正确答案；`study.py judge --traces` 再评判那次运行录下的动作。`keys.py` 对打字做同样的事：每个键按多久，下一个键什么时候按下。两者的 `sealed --milestone 名称` 都留到最后用。
 
 ## 看结果
 
 - **auc** 0.5 表示检测器分不出，1.0 表示每次都能分出。区间按人计算，不按动作条数计算。
 - **found_at_5**：阈值让 5% 的真人误中时，能抓出多少。阈值在另外留出的人身上选定。
 - `taught_on` = `shown`：检测器见过这个生成器。两者不同：检测器对没见过的生成器怎么说。
-- **visit**：六个动作合起来判断。网站看到的不止一个动作。
+- **visit**：检测器对六个动作各打一个分，再取平均。网站看到的不止一个动作。
+- **能骗多久**看 `...-soon.csv`：看过一次访问的 1、2、3、6 个动作之后，或同一个人的 1、2、5、10 段打字之后，各能认出多少。`how` = `mean` 是把每段的分数取平均。`how` = `hand` 是直接用多段一起训练的检测器，看每个数值在段与段之间变化多大。逐段都能过关的动作，连起来不一定像同一个人。
 - JSON 里的 `shapes`：每个可测数值与真人的差距，旁边是真人对半分之后彼此的差距。
 - `moves.json` 里的 `copies`：有多少动作离某条录制比 1% 的真人动作还近。明显高于 0.01 就是背下来了。
 

@@ -52,11 +52,40 @@ node set.mjs score --set ../out/set1                                         # �
 - `models/chat.mjs` 使用 OpenAI 的对话格式，很多服务和本机程序都支持。它对每个模型说同样的话。它听不见声音，遇到声音题就放弃，成绩里会写明放弃了多少次。
 - 模型答错应该是因为题难，而不是因为格式。动态题逐帧发送，小图放大后再发，位置统一按横竖各 0 到 1000 来问；只选一格时答 `0` 也算 `[0]`。日志同时保留模型的原话和整理后的答案。`MODEL_OPTIONS` 可以给请求加字段，例如 `{"temperature":0}`。
 
-然后让不同的手把这些答案送进表单，每一对“答案 × 手”占一行：
+## 同一个答案，换不同的手
+
+让不同的手把这些答案送进表单，每一对“答案 × 手”占一行：
 
 ```bash
 node run.mjs --set ../out/set1 --answers set:../out/set1/mymodel,solve --motions curve,bank:people.json,bank:generated.json --out ../out/cross
 ```
+
+门上的规则只是最简单的一端。另一端是用这次录下的动作训练出来的检测器：
+
+```bash
+python ../paper/generation/study.py judge --out ../out/e4 --traces ../out/cross/traces.jsonl --tag challenges
+```
+
+动作库按录制者分成几份，每种题型只用其中一份。所以检测器受测时，面对的题型和人都是训练时没见过的。
+
+## 自己动手的智能体
+
+在纸面上，模型只要说出缺口在哪里。到了页面上，它得拖动滑块、看结果、再修正，动态题也不会停下来等它。两种成绩的差距，就是从“知道”到“做到”之间丢掉的部分。
+
+用靶场自带的浏览器时，智能体每一轮拿到一张页面截图，说一个动作：点击、拖动、先按下稍后再松、按住、打字、滚动、连续看几张图，或者放弃。不给它页面元素，不给文字版题目，也不给答案。
+
+```bash
+MODEL_URL=... MODEL_NAME=... node run.mjs --set ../out/set1 --answers "acts:node models/agent.mjs" --as mymodel --steps 20 --out ../out/acts
+```
+
+自带浏览器的智能体，例如背后接了模型的 Waymark，拿到的是网址：
+
+```bash
+node server.mjs --set ../out/set1 --visits ../out/agents     # GET /visits?as=myagent 列出 myagent 还没答的题
+node run.mjs --report --out ../out/agents                    # 每一位走到了哪一层
+```
+
+`node set.mjs score --set ../out/set1 --visits ../out/acts,../out/agents` 把两者和纸面作答排在一起，题目完全相同。第一次作答算数。网址里是题目的指纹，不含种子。默认 15 分钟内作答，`--within` 可改成别的秒数；实际用时会记录。
 
 ## 让真人做同样的题
 

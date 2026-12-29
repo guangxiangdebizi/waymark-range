@@ -81,6 +81,8 @@ jobs:
         run: |
           node challenges/run.mjs --families "$FAMILY" --levels 3 --out out/challenges-ci --check
           node challenges/run.mjs --families "$FAMILY" --levels 2 --touch --lang zh --out out/challenges-ci --check
+      - name: Let a scripted visitor look, act and give up on real pages
+        run: node challenges/run.mjs --families read-letters,slide-gap,watch-letters --levels 1 --answers "acts:node challenges/test/visitor.mjs" --as scripted --steps 6 --out out/acts-ci --check
       - name: Freeze a small set, answer it and score it
         run: |
           node challenges/set.mjs freeze --set out/set-ci --families slide-gap,pick-things,hear-count --levels 1,5 --seeds 1

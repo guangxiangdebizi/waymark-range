@@ -2,7 +2,7 @@
 // hand moves are two things here: the same right answer can be given by any kind of movement, and only the movement differs.
 import { readFileSync } from 'node:fs';
 
-const until = async (at, clock = () => performance.now()) => { while (at - clock() > 18) await new Promise(r => setTimeout(r, 1)); while (clock() < at) await new Promise(r => setImmediate(r)); };
+export const until = async (at, clock = () => performance.now()) => { while (at - clock() > 18) await new Promise(r => setTimeout(r, 1)); while (clock() < at) await new Promise(r => setImmediate(r)); };
 export const pause = ms => until(performance.now() + ms);
 const normal = r => Math.sqrt(-2 * Math.log(1 - r.next())) * Math.cos(2 * Math.PI * r.next());
 

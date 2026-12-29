@@ -7,6 +7,18 @@ const table = (head, rows) => [`| ${head.join(' | ')} |`, `|${head.map((_, i) =>
 const pct = v => `${(v * 100).toFixed(1)}%`, signed = v => `${v >= 0 ? '+' : ''}${(v * 100).toFixed(1)}`;
 const count = rows => share(rows.filter(r => r.right).length, rows.length);
 
+/** Visits to questions of the set, by those who acted on the page themselves -> { name: one row for each question }. A visit that broke is no answer. */
+export function onThePage(items, key, rows) {
+  const place = r => [r.family, r.level, r.seed, r.epoch].join('|'), who = {}, at = new Map(items.map((q, i) => [place({ ...q, seed: key.get(q.id).seed }), i])), hands = new Map();
+  for (const r of rows) { const [kind, ...name] = r.how.split(':'); if (!['acts', 'own'].includes(kind)) continue; const motion = r.motion?.name ?? r.motion, as = `${name.join(':')} (on the page)`; hands.set(as, (hands.get(as) ?? new Set()).add(motion)); }
+  for (const r of rows) {
+    const [kind, ...name] = r.how.split(':'), i = at.get(place(r)); if (!['acts', 'own'].includes(kind) || i === undefined) continue;
+    const as = `${name.join(':')} (on the page)`, full = hands.get(as).size > 1 ? `${as}, ${r.motion?.name ?? r.motion}` : as, blank = ({ id, family, level, epoch }) => ({ id, family, level, epoch, right: false, missing: true });
+    who[full] ??= items.map(blank); if (!r.broken) who[full][i] = { ...blank(items[i]), missing: false, right: r.right === true, gaveUp: Boolean(r.gaveUp), form: r.layers?.form, off: r.off ?? null };
+  }
+  return who;
+}
+
 /** `who`: name -> one row for each question, in the same order. `people`: what people did with questions of the set, or null. */
 export function scores(manifest, who, people = null) {
   const names = Object.keys(who), whole = names.filter(n => who[n].every(r => !r.missing)); if (people?.length) { who = { ...who, people }; names.push('people'); }

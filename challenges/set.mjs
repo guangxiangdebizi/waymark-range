@@ -1,7 +1,8 @@
 // A frozen set of questions: the same ones for every model, one first answer each, scored later.
 //   node set.mjs freeze --set out/set1 [--families a,b] [--levels 1,3,5] [--seeds 5] [--epochs 0,1] [--lang en] [--name first]
 //   node set.mjs ask    --set out/set1 --as mymodel --answers "command:node models/chat.mjs" [--parallel 4]
-//   node set.mjs score  --set out/set1 [--people out/people]      people from server.mjs --study ... --set out/set1
+//   node set.mjs score  --set out/set1 [--people out/people] [--visits out/run1,out/agents]
+//                       people from server.mjs --study ..., visits from run.mjs --answers acts:... or server.mjs --visits ...
 // A question that has an answer is never asked again: whoever wants another try freezes another set. `ask` goes on where it
 // stopped. An error of a program is no answer and nothing is written for it.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -13,13 +14,13 @@ import { parseArgs } from 'node:util';
 import { ASKS, FAMILIES } from './src/families.mjs';
 import { asLine, answers, program } from './src/answers.mjs';
 import { People } from './src/people.mjs';
-import { scores } from './src/scores.mjs';
-import { digest, given, lines, mark, open, sha } from './src/set.mjs';
+import { onThePage, scores } from './src/scores.mjs';
+import { digest, given, lines, mark, open, sha, visits } from './src/set.mjs';
 import { words } from './src/words.mjs';
 import { rng } from './src/rng.mjs';
 import { challengeSite } from './server.mjs';
 
-const { values: o, positionals: [step] } = parseArgs({ allowPositionals: true, options: { set: { type: 'string' }, families: { type: 'string' }, levels: { type: 'string', default: '1,2,3,4,5' }, seeds: { type: 'string', default: '5' }, epochs: { type: 'string', default: '0' }, lang: { type: 'string', default: 'en' }, name: { type: 'string', default: 'first' }, as: { type: 'string' }, people: { type: 'string' }, answers: { type: 'string' }, parallel: { type: 'string', default: '4' } } });
+const { values: o, positionals: [step] } = parseArgs({ allowPositionals: true, options: { set: { type: 'string' }, families: { type: 'string' }, levels: { type: 'string', default: '1,2,3,4,5' }, seeds: { type: 'string', default: '5' }, epochs: { type: 'string', default: '0' }, lang: { type: 'string', default: 'en' }, name: { type: 'string', default: 'first' }, as: { type: 'string' }, people: { type: 'string' }, visits: { type: 'string' }, answers: { type: 'string' }, parallel: { type: 'string', default: '4' } } });
 if (!['freeze', 'ask', 'score'].includes(step) || !o.set) { console.error('node set.mjs freeze|ask|score --set <folder>'); process.exit(2); }
 const folder = resolve(o.set), at = (...p) => join(folder, ...p), lanes = (jobs, one) => { let n = 0; return Promise.all(Array.from({ length: Number(o.parallel) }, async (_, lane) => { for (let job; (job = jobs.shift()); ) { await one(job, lane); if (++n % 100 === 0) console.log(`${n} done, ${jobs.length} left`); } })); };
 const put = (file, data) => { if (!existsSync(file)) writeFileSync(file, data); };
@@ -78,6 +79,7 @@ function score() {
     const told = new Map(); for (const a of lines(at('answers', f))) { if (told.has(a.id)) throw new Error(`${f} answers ${a.id} twice`); told.set(a.id, a.answer); }
     who[basename(f, '.jsonl')] = items.map(item => ({ id: item.id, family: item.family, level: item.level, epoch: item.epoch, ...(told.has(item.id) ? mark(item, { ...key.get(item.id), made: manifest.commit }, told.get(item.id), say(item)) : { right: false, missing: true }) }));
   }
+  if (o.visits) Object.assign(who, onThePage(items, key, o.visits.split(',').flatMap(f => visits(resolve(f)))));
   const people = o.people ? new People(resolve(o.people)).all().trials.filter(t => key.has(t.id)).map(t => ({ ...t, right: t.right === true })) : null;
   if (!Object.keys(who).length && !people?.length) throw new Error('Nobody has answered yet');
   const { text, csv } = scores(manifest, who, people); writeFileSync(at('scores.md'), text); writeFileSync(at('scores.csv'), csv); console.log(text);

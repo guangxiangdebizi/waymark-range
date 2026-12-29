@@ -14,6 +14,8 @@ export function given(made, ask) {
   const assets = Object.fromEntries(Object.entries(made.assets).map(([name, bytes]) => [name, `${sha(bytes)}.${bytes.subarray(0, 4).toString('latin1') === 'RIFF' ? 'wav' : 'png'}`]));
   return { family: made.family, mode: made.mode, level: made.level, epoch: made.epoch, lang: made.lang, ask, view: made.view, assets };
 }
+/** What run.mjs or a site with --visits wrote down, one row for each visit: a later line about the same visit takes the place of an earlier one. */
+export const visits = folder => [...new Map(lines(join(folder, 'results.jsonl')).map(r => [r.key, r])).values()];
 export const digest = item => sha(JSON.stringify([item.family, item.level, item.epoch, item.lang, item.ask, item.view, item.assets]));
 
 /** Reads a set and holds every file against the manifest. */

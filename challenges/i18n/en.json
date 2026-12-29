@@ -21,6 +21,7 @@
   "page.nothing": "There is no answer yet.",
   "page.open": "Done. You can send the form.",
   "page.closed": "That did not work. Here comes another try.",
+  "page.over": "That did not work. This visit is over.",
   "page.late": "Time is up. Ask for another one.",
   "page.play": "Play",
   "page.begin": "Begin",
