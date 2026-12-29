@@ -1,0 +1,49 @@
+// Every family against the contract in DESIGN.md. A new file in families/ is held to it without a line here.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { FAMILIES, GROUPS, LEVELS, MODES, SKILLS, compose } from '../src/families.mjs';
+import { rng } from '../src/rng.mjs';
+import { words } from '../src/words.mjs';
+
+const only = process.env.FAMILY ? process.env.FAMILY.split(',') : null, list = [...FAMILIES.values()].filter(f => !only || only.includes(f.id));
+const bytes = made => JSON.stringify([made.ask, made.view, made.truth]) + Object.entries(made.assets).map(([k, v]) => k + v.toString('base64')).join('|');
+/** Everything a page is given besides the pixels. */
+const told = made => JSON.stringify([made.view, Object.keys(made.assets), made.ask]);
+
+for (const family of list) test(family.id, async t => {
+  await t.test('says what it is', () => {
+    assert.match(family.id, /^[a-z]+(-[a-z0-9]+)+$/); assert.ok(GROUPS.includes(family.group)); assert.ok(MODES.includes(family.mode)); assert.equal(family.levels.length, LEVELS);
+    assert.ok(family.skills.length && family.skills.every(s => SKILLS.includes(s)), 'skills'); assert.ok(family.senses.every(s => ['sight', 'hearing'].includes(s)), 'senses');
+    if (family.senses.length === 1) { const other = FAMILIES.get(family.instead); assert.ok(other, 'instead'); assert.ok(!other.senses.includes(family.senses[0]), 'instead needs another sense'); }
+    assert.ok(Object.keys(family.like ?? {}).length, 'like'); for (const lang of ['en', 'zh']) assert.ok(words(lang).family(family.id));
+  });
+  await t.test('gives the same bytes for the same numbers, another challenge for another seed', () => {
+    for (const level of [1, LEVELS]) { const a = compose(family.id, { seed: 7, level, epoch: 3 }); assert.equal(bytes(a), bytes(compose(family.id, { seed: 7, level, epoch: 3 }))); }
+    if (family.mode !== 'check') assert.notEqual(bytes(compose(family.id, { seed: 7 })), bytes(compose(family.id, { seed: 8 })));
+  });
+  await t.test('can be solved at every level and in every epoch, and is judged', () => {
+    const seeds = family.mode === 'work' ? 2 : 20;
+    for (let level = 1; level <= LEVELS; level++) for (let seed = 0; seed < seeds; seed++) {
+      const made = compose(family.id, { seed, level, epoch: seed % 5, lang: seed % 2 ? 'zh' : 'en' }), answer = family.solve(made.truth, made.view), about = { took: 5000, trace: [], now: Date.UTC(2026, 11, 1), session: 's', id: 'i' };
+      assert.equal(family.judge(JSON.parse(JSON.stringify(answer)), made.truth, about).right, true, `level ${level} seed ${seed}`);
+      assert.ok(words(made.lang).ask(made.ask).length > 3);
+      for (const wrong of [null, undefined, {}, 'nonsense', -1, [], [[]], [['x', 'y']], [-1], NaN]) { let got; try { got = family.judge(wrong, made.truth, about); } catch (error) { assert.fail(`${error.message} for ${JSON.stringify(wrong)}`); } assert.ok(got.right !== true || JSON.stringify(wrong) === JSON.stringify(answer), `took ${JSON.stringify(wrong)}`); }
+    }
+  });
+  await t.test('does not tell the answer', () => {
+    if (['check', 'work', 'token'].includes(family.mode)) return;
+    for (let seed = 0; seed < 12; seed++) {
+      const made = compose(family.id, { seed, level: 1 + seed % LEVELS }), answer = family.solve(made.truth, made.view), all = told(made);
+      assert.ok(!('truth' in made.view)); if (typeof answer === 'string' && answer.length > 2) assert.ok(!all.toLowerCase().includes(answer.toLowerCase()), 'the answer is in the view');
+      if (Array.isArray(answer) && answer.length > 1) assert.ok(!all.includes(JSON.stringify(answer)), 'the answer is in the view');
+    }
+  });
+  await t.test('no single answer does better than chance', () => {
+    if (['check', 'work', 'token'].includes(family.mode)) return;
+    const n = 60, level = 3, made = Array.from({ length: n }, (_, seed) => compose(family.id, { seed: `x${seed}`, level })), about = { took: 5000, trace: [], now: Date.UTC(2026, 11, 1), session: 's', id: 'i' };
+    let best = 0; for (const m of made) { const always = family.solve(m.truth, m.view); let hits = 0; for (const other of made) { try { if (family.judge(always, other.truth, about).right) hits++; } catch { /* an answer of another form */ } } best = Math.max(best, hits - 1); }
+    let lucky = 0; const r = rng('guess'); for (const m of made) for (let k = 0; k < 20; k++) if (family.judge(family.guess(m.view, r), m.truth, about).right) lucky++;
+    const chance = lucky / (20 * n); t.diagnostic(`a guess is right in ${(100 * chance).toFixed(1)}%, one answer for all in ${(100 * best / n).toFixed(1)}%`);
+    assert.ok(best / n <= Math.max(.25, 2.5 * chance + .1), `one answer fits ${best} of ${n}`); assert.ok(chance <= .55, `chance is ${chance}`);
+  });
+});
