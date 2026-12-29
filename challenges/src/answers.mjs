@@ -2,9 +2,12 @@
 // else is a program of the operator: it gets what a visitor sees and says what it would answer. It never gets the truth.
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import { elsewhere } from './drive.mjs';
 
 export async function answers(names) {
-  const out = { solve: async ({ made, family }) => family.solve(made.truth, made.view), guess: async ({ made, family, rng }) => family.guess(made.view, rng) }, open = [];
+  const out = { // An answer that lives on another page is looked up there: that shows that a visitor can get it, and not only that the range knows it.
+    solve: async ({ made, family, page }) => { const right = () => family.solve(made.truth, made.view, Date.now()); return made.view.mail || made.view.device ? elsewhere(page, right) : right(); },
+    guess: async ({ made, family, rng }) => family.guess(made.view, rng) }, open = [];
   for (const name of names) {
     if (out[name]) continue;
     if (!name.startsWith('command:')) throw new RangeError(`Answers: solve, guess or command:<program>, not ${name}`);
