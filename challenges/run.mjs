@@ -1,8 +1,10 @@
 // Runs visitors against the challenges and counts how far they got.
 //   node run.mjs --list | --coverage
 //   node run.mjs --check ...   exit code 1 unless every right answer sent its form
+//   node run.mjs --set out/set1 --answers set:out/set1/mymodel --motions curve,bank:people.json   the questions of a frozen set
 //   node run.mjs [--families a,b] [--levels 1,3,5] [--seeds 3] [--epochs 0] [--answers solve,guess] [--motions curve] [--touch] [--lang en] [--out out/run] [--shots]
-// --answers: solve = the right answer, guess = chance, or command:<program> for a model of your own (one JSON line in, one out).
+// --answers: solve = the right answer, guess = chance, command:<program> = a model of your own (one JSON line in, one out),
+//   set:<folder>/<name> = what somebody answered to a frozen set (set.mjs)
 // --motions: jump, straight, curve, or bank:<file> with recorded or generated movements.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, join, resolve } from 'node:path';
@@ -14,21 +16,25 @@ import { challengeSite } from './server.mjs';
 import { rng } from './src/rng.mjs';
 import { answers } from './src/answers.mjs';
 import { coverage, report } from './src/report.mjs';
+import { open as openSet } from './src/set.mjs';
 
-const { values: o } = parseArgs({ options: { families: { type: 'string' }, levels: { type: 'string', default: '1,2,3,4,5' }, seeds: { type: 'string', default: '1' }, epochs: { type: 'string', default: '0' }, answers: { type: 'string', default: 'solve' }, motions: { type: 'string', default: 'curve' }, touch: { type: 'boolean' }, lang: { type: 'string', default: process.env.RANGE_LANG ?? 'en' }, out: { type: 'string', default: 'out/run' }, shots: { type: 'boolean' }, headed: { type: 'boolean' }, parallel: { type: 'string', default: '1' }, needs: { type: 'string' }, list: { type: 'boolean' }, coverage: { type: 'boolean' }, check: { type: 'boolean' } } });
+const { values: o } = parseArgs({ options: { families: { type: 'string' }, levels: { type: 'string', default: '1,2,3,4,5' }, seeds: { type: 'string', default: '1' }, epochs: { type: 'string', default: '0' }, answers: { type: 'string', default: 'solve' }, motions: { type: 'string', default: 'curve' }, touch: { type: 'boolean' }, lang: { type: 'string', default: process.env.RANGE_LANG ?? 'en' }, out: { type: 'string', default: 'out/run' }, shots: { type: 'boolean' }, headed: { type: 'boolean' }, parallel: { type: 'string', default: '1' }, needs: { type: 'string' }, set: { type: 'string' }, list: { type: 'boolean' }, coverage: { type: 'boolean' }, check: { type: 'boolean' } } });
 if (o.list) { for (const g of GROUPS) for (const f of FAMILIES.values()) if (f.group === g) console.log(`${g.padEnd(10)}${f.id.padEnd(26)}${f.mode.padEnd(8)}${f.skills.join(', ')}`); process.exit(0); }
 if (o.coverage) { console.log(coverage()); process.exit(0); }
 
 const ids = o.families ? o.families.split(',') : [...FAMILIES.keys()], unknown = ids.filter(i => !FAMILIES.has(i)); if (unknown.length) throw new RangeError(`No such family: ${unknown}`);
 /** A bank goes by the name of its file: where it lies on this computer is nobody's business and changes. */
-const called = m => (m.startsWith('bank:') ? `bank:${basename(m, '.json')}` : m), levels = o.levels.split(',').map(Number), epochs = o.epochs.split(',').map(Number), out = resolve(o.out), file = join(out, 'results.jsonl'); mkdirSync(out, { recursive: true });
+const called = m => (/^(bank|set):/.test(m) ? `${m.split(':')[0]}:${basename(m, '.json')}` : m), levels = o.levels.split(',').map(Number), epochs = o.epochs.split(',').map(Number), out = resolve(o.out), file = join(out, 'results.jsonl'); mkdirSync(out, { recursive: true });
 const done = new Set(existsSync(file) ? readFileSync(file, 'utf8').trim().split('\n').filter(Boolean).map(l => JSON.parse(l).key) : []), jobs = [];
-for (let seed = 1; seed <= Number(o.seeds); seed++) for (const epoch of epochs) for (const family of ids) for (const level of levels) for (const how of o.answers.split(',')) for (const motion of o.motions.split(',')) { const key = [family, level, seed, epoch, how, called(motion), o.touch ? 'touch' : 'mouse', o.lang].join('|'); if (!done.has(key)) jobs.push({ key, family, level, seed, epoch, how, motion: called(motion) }); }
+// Questions: every combination of the numbers given, or those of a frozen set, which brings its own language.
+const asked = []; if (o.set) { const { manifest, items, key } = openSet(resolve(o.set)); o.lang = manifest.lang; for (const i of items) if (!o.families || ids.includes(i.family)) asked.push({ family: i.family, level: i.level, seed: key.get(i.id).seed, epoch: i.epoch }); }
+else for (let seed = 1; seed <= Number(o.seeds); seed++) for (const epoch of epochs) for (const family of ids) for (const level of levels) asked.push({ family, level, seed, epoch });
+for (const q of asked) for (const how of o.answers.split(',')) for (const motion of o.motions.split(',')) { const key = [q.family, q.level, q.seed, q.epoch, called(how), called(motion), o.touch ? 'touch' : 'mouse', o.lang].join('|'); if (!done.has(key)) jobs.push({ key, ...q, how: called(how), motion: called(motion) }); }
 // One order for all, mixed by a seed: a computer that gets busy later must not meet one family only.
 const order = rng(`order/${o.seeds}`).shuffle(jobs), { chromium } = createRequire(new URL('../arena/package.json', import.meta.url))('playwright-core');
 const browser = await chromium.launch({ headless: !o.headed, ...(process.env.ARENA_CHROME ? { executablePath: process.env.ARENA_CHROME } : { channel: 'chrome' }) }), version = browser.version(), motions = Object.fromEntries(o.motions.split(',').map(m => [called(m), m.startsWith('bank:') ? fromBank(m.slice(5)) : MOTIONS[m]]));
 for (const [name, m] of Object.entries(motions)) if (!m) throw new RangeError(`No such motion: ${name}`);
-const say = await answers(o.answers.split(','));
+const say = Object.fromEntries(Object.entries(await answers(o.answers.split(','))).map(([k, v]) => [called(k), v]));
 
 async function one(job) {
   const log = [], site = challengeSite({ lang: o.lang, log: row => log.push(row), gate: o.needs ? { needs: o.needs.split(',') } : {} }), origin = await site.listen(0), errors = [];

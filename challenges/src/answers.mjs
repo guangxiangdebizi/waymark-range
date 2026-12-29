@@ -1,22 +1,44 @@
 // Where answers come from. `solve` knows the truth and shows that a challenge can be passed; `guess` looks at nothing. Anything
 // else is a program of the operator: it gets what a visitor sees and says what it would answer. It never gets the truth.
+//   command:<program>     asked while the page is open
+//   set:<folder>/<name>   what somebody said to a frozen set (set.mjs), said again: the same answer for every hand
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
+import { basename, dirname, join } from 'node:path';
+import { digest, given, lines, open as openSet } from './set.mjs';
+
+/** One line for a program: the question, what the page was given, and how it looks. */
+export const asLine = (made, ask, screenshot, assets = Object.fromEntries(Object.entries(made.assets).map(([k, v]) => [k, v.toString('base64')]))) => ({ family: made.family, mode: made.mode, level: made.level, ask, view: made.view, assets, screenshot });
+
+/** A program that answers line by line, several questions at once if it likes. */
+export function program(command) {
+  const child = spawn(command, { shell: true, stdio: ['pipe', 'pipe', 'inherit'] }), waiting = new Map(); let n = 0, ended = null;
+  const stop = code => { ended = new Error(`The program for answers ended with ${code}`); for (const [, w] of waiting) w.reject(ended); waiting.clear(); };
+  child.on('exit', stop); child.stdin.on('error', () => {});
+  createInterface({ input: child.stdout }).on('line', line => { let row; try { row = JSON.parse(line); } catch { return; } waiting.get(row.id)?.resolve(row.answer ?? null); waiting.delete(row.id); });
+  return { ask: line => (ended ? Promise.reject(ended) : new Promise((resolve, reject) => { const id = ++n; waiting.set(id, { resolve, reject }); child.stdin.write(`${JSON.stringify({ id, ...line })}\n`); })), close: () => child.stdin.end() };
+}
+
+const place = r => [r.family, r.level, r.seed, r.epoch, r.lang].join('|');
+function said(name) {
+  const folder = dirname(name), { items, key } = openSet(folder), told = new Map(lines(join(folder, 'answers', `${basename(name)}.jsonl`)).map(a => [a.id, a.answer])), at = new Map(items.map(i => [place({ ...i, seed: key.get(i.id).seed }), i]));
+  if (!told.size) throw new RangeError(`Nobody called ${basename(name)} has answered this set`);
+  return async ({ made, ask }) => {
+    const item = at.get(place(made)); if (!item || !told.has(item.id)) throw new Error(`The set has no answer to ${place(made)}`);
+    if (digest(given(made, ask)) !== item.digest) throw new Error(`${made.family} has changed since the set was frozen`);
+    return told.get(item.id);
+  };
+}
 
 export async function answers(names) {
   const out = { solve: async ({ made, family }) => family.solve(made.truth, made.view), guess: async ({ made, family, rng }) => family.guess(made.view, rng) }, open = [];
   for (const name of names) {
     if (out[name]) continue;
-    if (!name.startsWith('command:')) throw new RangeError(`Answers: solve, guess or command:<program>, not ${name}`);
-    const child = spawn(name.slice(8), { shell: true, stdio: ['pipe', 'pipe', 'inherit'] }), waiting = new Map(); let n = 0;
-    child.on('exit', code => { for (const [, w] of waiting) w.reject(new Error(`The program for answers ended with ${code}`)); waiting.clear(); });
-    createInterface({ input: child.stdout }).on('line', line => { let row; try { row = JSON.parse(line); } catch { return; } waiting.get(row.id)?.resolve(row.answer ?? null); waiting.delete(row.id); });
-    out[name] = async ({ made, page, ask }) => {
-      const shot = (await page.locator('.challenge').screenshot()).toString('base64'), id = ++n, assets = Object.fromEntries(Object.entries(made.assets).map(([k, v]) => [k, v.toString('base64')]));
-      return new Promise((resolve, reject) => { waiting.set(id, { resolve, reject }); child.stdin.write(`${JSON.stringify({ id, family: made.family, mode: made.mode, level: made.level, ask, view: made.view, assets, screenshot: shot })}\n`); });
-    };
-    open.push(child);
+    if (name.startsWith('set:')) { out[name] = said(name.slice(4)); continue; }
+    if (!name.startsWith('command:')) throw new RangeError(`Answers: solve, guess, command:<program> or set:<folder>/<name>, not ${name}`);
+    const p = program(name.slice(8)); open.push(p);
+    out[name] = async ({ made, page, ask }) => p.ask(asLine(made, ask, (await page.locator('.challenge').screenshot()).toString('base64')));
   }
-  out.close = async () => { for (const child of open) child.stdin.end(); };
+  out.close = async () => { for (const p of open) p.close(); };
   return out;
 }
