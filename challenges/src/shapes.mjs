@@ -53,6 +53,8 @@ export const THINGS = {
   clock: { kind: 'object', parts: [[0, ring(0, 0, .92, 32)], [1, ring(0, 0, .74, 32)], [2, [[-.05, 0], [-.05, -.6], [.05, -.6], [.05, 0]]], [2, [[0, -.05], [.45, -.05], [.45, .05], [0, .05]]]] },
   lamp: { kind: 'object', parts: [[1, [[-.35, -.85], [.35, -.85], [.7, .05], [-.7, .05]]], [2, [[-.06, .05], [.06, .05], [.06, .75], [-.06, .75]]], [2, [[-.42, .75], [.42, .75], [.42, .9], [-.42, .9]]]] },
 };
+/** Things that a person may take for one another at a small size: never one as the wrong answer to the other. */
+export const ALIKE = { house: ['tower'], tower: ['house'], cat: ['rabbit'], rabbit: ['cat'], tree: ['flower'], flower: ['tree'] };
 /** A thing at (x, y). `colours` are four: body, second, dark, green or whatever stands for it. */
 export function thing(picture, name, x, y, size, colours, how = {}) {
   for (const [part, outline] of THINGS[name].parts) picture.polygon(typeof outline[0][0] === 'number' ? moved(outline, x, y, { scale: size, ...how }) : outline.map(loop => moved(loop, x, y, { scale: size, ...how })), colours[part]);

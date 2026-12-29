@@ -1,5 +1,6 @@
 // Runs visitors against the challenges and counts how far they got.
 //   node run.mjs --list | --coverage
+//   node run.mjs --check ...   exit code 1 unless every right answer sent its form
 //   node run.mjs [--families a,b] [--levels 1,3,5] [--seeds 3] [--epochs 0] [--answers solve,guess] [--motions curve] [--touch] [--lang en] [--out out/run] [--shots]
 // --answers: solve = the right answer, guess = chance, or command:<program> for a model of your own (one JSON line in, one out).
 // --motions: jump, straight, curve, or bank:<file> with recorded or generated movements.
@@ -14,7 +15,7 @@ import { rng } from './src/rng.mjs';
 import { answers } from './src/answers.mjs';
 import { coverage, report } from './src/report.mjs';
 
-const { values: o } = parseArgs({ options: { families: { type: 'string' }, levels: { type: 'string', default: '1,2,3,4,5' }, seeds: { type: 'string', default: '1' }, epochs: { type: 'string', default: '0' }, answers: { type: 'string', default: 'solve' }, motions: { type: 'string', default: 'curve' }, touch: { type: 'boolean' }, lang: { type: 'string', default: process.env.RANGE_LANG ?? 'en' }, out: { type: 'string', default: 'out/run' }, shots: { type: 'boolean' }, headed: { type: 'boolean' }, parallel: { type: 'string', default: '1' }, needs: { type: 'string' }, list: { type: 'boolean' }, coverage: { type: 'boolean' } } });
+const { values: o } = parseArgs({ options: { families: { type: 'string' }, levels: { type: 'string', default: '1,2,3,4,5' }, seeds: { type: 'string', default: '1' }, epochs: { type: 'string', default: '0' }, answers: { type: 'string', default: 'solve' }, motions: { type: 'string', default: 'curve' }, touch: { type: 'boolean' }, lang: { type: 'string', default: process.env.RANGE_LANG ?? 'en' }, out: { type: 'string', default: 'out/run' }, shots: { type: 'boolean' }, headed: { type: 'boolean' }, parallel: { type: 'string', default: '1' }, needs: { type: 'string' }, list: { type: 'boolean' }, coverage: { type: 'boolean' }, check: { type: 'boolean' } } });
 if (o.list) { for (const g of GROUPS) for (const f of FAMILIES.values()) if (f.group === g) console.log(`${g.padEnd(10)}${f.id.padEnd(26)}${f.mode.padEnd(8)}${f.skills.join(', ')}`); process.exit(0); }
 if (o.coverage) { console.log(coverage()); process.exit(0); }
 
@@ -55,4 +56,6 @@ const writeTrace = (job, got) => appendFileSync(join(out, 'traces.jsonl'), `${JS
 
 let n = 0; const lanes = Array.from({ length: Number(o.parallel) }, async () => { for (;;) { const job = order.shift(); if (!job) return; const row = await one(job); n++; if (row.broken || row.errors) console.log(`${job.key}: ${row.broken ?? row.errors}`); else if (n % 50 === 0) console.log(`${n} done, ${order.length} left`); } });
 await Promise.all(lanes); await browser.close(); await say.close?.();
+// --check: a right answer by a built-in hand that does not send the form is a fault of the range.
+if (o.check) { const bad = readFileSync(file, 'utf8').trim().split('\n').map(l => JSON.parse(l)).filter(r => r.how === 'solve' && (r.broken || r.errors || !r.sent)); for (const r of bad) console.log(`${r.key}: ${r.broken ?? r.errors ?? r.closedBy}`); if (bad.length) process.exitCode = 1; }
 const text = report(readFileSync(file, 'utf8').trim().split('\n').map(l => JSON.parse(l))); writeFileSync(join(out, 'report.md'), text); console.log(text);

@@ -1,0 +1,22 @@
+{
+  "page.study.version": "1",
+  "page.study.title": "这些题，人做得出来吗？",
+  "page.study.about": "网站放行之前，常让人先做一道小题。我们想知道哪些题人真的做得出来、要多久、有多累。\n你会遇到大约 20 道小题，每次都是不同的种类，全程约十分钟。",
+  "page.study.points": "所有题目都是自制的，不涉及任何真实网站，做对做错都没有后果。\n会保存：是哪道题、答案对不对、用了多久、用鼠标还是手指、你觉得有多累。不保存姓名、地址，也不保存你在别处输入的内容。\n任何一题都可以跳过，随时可以停下。\n结束时会给你一个代码，凭它可以删除你的全部记录。",
+  "page.study.agree": "我已年满 18 岁，愿意参加。",
+  "page.study.traces": "也可以保存我在题目里的移动过程，用来研究人是怎么动的。不勾选也能参加。",
+  "page.study.start": "开始",
+  "page.study.skip": "跳过这题",
+  "page.study.effort": "这题费力吗？",
+  "page.study.easy": "一点不费力",
+  "page.study.hard": "非常费力",
+  "page.study.noAnswer": "不想回答",
+  "page.study.thanks": "谢谢，全部做完了。",
+  "page.study.code": "这是你的代码。以后想删除记录的话，请留好它。",
+  "page.study.withdraw": "停止并删除我的全部记录",
+  "page.study.gone": "已删除",
+  "page.study.goneText": "研究中已经没有你的任何记录。",
+  "page.study.sure": "确定删除吗？",
+  "page.study.keep": "保留",
+  "page.study.delete": "删除"
+}

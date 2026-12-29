@@ -40,6 +40,9 @@ jobs:
       - name: Test the work range
         working-directory: work
         run: npm test
+      - name: Test every kind of challenge, the gate behind it and the study with people
+        working-directory: challenges
+        run: npm test
       - name: Check the usability protocol and offline summaries
         run: node --test study/*.test.mjs
       - name: Check paper protocols and evidence accounting
@@ -88,6 +91,11 @@ jobs:
           echo "ARENA_CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
       - name: Check local journeys with keyboard and touch
         run: node work/browser/journeys.mjs
+      - name: Solve every kind of challenge once on real pages, with a mouse and with a finger
+        if: ${{ !cancelled() }}
+        run: |
+          node challenges/run.mjs --levels 3 --out out/challenges-ci --check
+          node challenges/run.mjs --levels 2 --touch --lang zh --out out/challenges-ci --check
       - name: Check study navigation, withdrawal and timing
         if: ${{ !cancelled() }}
         run: node study/browser.mjs

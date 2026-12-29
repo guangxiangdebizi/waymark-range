@@ -1,5 +1,5 @@
 import { Picture, hsl } from '../src/paint.mjs';
-import { THINGS, thing } from '../src/shapes.mjs';
+import { ALIKE, THINGS, thing } from '../src/shapes.mjs';
 
 const names = Object.keys(THINGS), kinds = [...new Set(names.map(n => THINGS[n].kind))];
 /** Nine small pictures; choose all that show a thing, or from level 4 a kind of thing. */
@@ -11,7 +11,7 @@ export default {
     const size = 96, wanted = set.kind ? rng.pick(kinds) : rng.pick(names), fits = n => (set.kind ? THINGS[n].kind === wanted : n === wanted), count = rng.int(2, 4), places = rng.shuffle([...Array(9).keys()]), chosen = places.slice(0, count).sort((a, b) => a - b), assets = {};
     for (let i = 0; i < 9; i++) {
       const ground = hsl(rng.int(0, 359), .25, style.dark ? .28 : .86), p = new Picture(size, size, ground), h = rng.int(0, 359);
-      thing(p, rng.pick(names.filter(n => fits(n) === chosen.includes(i))), size / 2 + rng.int(-6, 6), size / 2 + rng.int(-6, 6), rng.int(28, 38), [hsl(h, .55, .5), hsl(h + rng.int(90, 220), .5, .7), hsl(h, .2, .2), hsl(130 + rng.int(-30, 30), .4, .42)], { turn: (rng.next() - .5) * 2 * set.turn, flip: rng.chance(.5) });
+      thing(p, rng.pick(names.filter(n => fits(n) === chosen.includes(i) && !(ALIKE[wanted] ?? []).includes(n))), size / 2 + rng.int(-6, 6), size / 2 + rng.int(-6, 6), rng.int(28, 38), [hsl(h, .55, .5), hsl(h + rng.int(90, 220), .5, .7), hsl(h, .2, .2), hsl(130 + rng.int(-30, 30), .4, .42)], { turn: (rng.next() - .5) * 2 * set.turn, flip: rng.chance(.5) });
       if (set.noise) p.each((r, g, b) => { const n = (rng.next() - .5) * 2 * set.noise; return [r + n, g + n, b + n]; });
       assets[`tile${i}`] = p.png();
     }

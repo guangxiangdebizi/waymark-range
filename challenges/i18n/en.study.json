@@ -1,0 +1,22 @@
+{
+  "page.study.version": "1",
+  "page.study.title": "Can people do this?",
+  "page.study.about": "Websites ask visitors to solve small puzzles before they let them in. We want to know which of them people can really do, how long they take and how tiring they are.\nYou get about 20 short puzzles, a different kind each time. It takes around ten minutes.",
+  "page.study.points": "Every puzzle is made up. No real website is involved, and nothing you do here has consequences anywhere.\nKept are: the puzzle, whether the answer was right, how long it took, mouse or finger, and how tiring you say it was. No name, no address, no text you type anywhere else.\nYou can skip any puzzle and stop at any time.\nAt the end you get a code. With it everything of yours can be deleted.",
+  "page.study.agree": "I am 18 or older and want to take part.",
+  "page.study.traces": "My movements within the puzzles may be kept as well, to study how people move. You can take part without this.",
+  "page.study.start": "Begin",
+  "page.study.skip": "Skip this one",
+  "page.study.effort": "How much effort was that?",
+  "page.study.easy": "none at all",
+  "page.study.hard": "very much",
+  "page.study.noAnswer": "I would rather not say",
+  "page.study.thanks": "Thank you. That was all.",
+  "page.study.code": "This is your code. Keep it if you may want your data deleted later.",
+  "page.study.withdraw": "Stop and delete everything of mine",
+  "page.study.gone": "Deleted",
+  "page.study.goneText": "Nothing of yours is left in the study.",
+  "page.study.sure": "Really delete?",
+  "page.study.keep": "Keep it",
+  "page.study.delete": "Delete"
+}

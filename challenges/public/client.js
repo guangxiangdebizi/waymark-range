@@ -158,7 +158,7 @@ export class Challenge {
 
 const form = document.getElementById('form');
 if (form) {
-  const T = (await (await fetch('/list')).json()).words, text = h('input', { name: 'text', value: '', autocomplete: 'off' }), slot = h('div.slot'), send = h('button.go', { type: 'submit', disabled: true }, T.send), said = h('p.said', { role: 'status', id: 'said' }); let token = null;
+  const T = (await (await fetch(`/list?lang=${document.documentElement.lang.slice(0, 2)}`)).json()).words, text = h('input', { name: 'text', value: '', autocomplete: 'off' }), slot = h('div.slot'), send = h('button.go', { type: 'submit', disabled: true }, T.send), said = h('p.said', { role: 'status', id: 'said' }); let token = null;
   const challenge = new Challenge(slot, { onpass: t => { token = t; send.disabled = false; }, onclosed: next => { const again = () => challenge.ask(next === 'try again' ? { again: true } : {}); setTimeout(again, 900); } });
   form.append(h('a.home', { href: '/' }, T.back), h('h1', {}, T.formTitle), h('form', { onsubmit: async e => { e.preventDefault(); const got = await post('/send', { token, text: text.value }); said.textContent = got.ok ? `${T.sent} ${got.receipt}` : T.refused; said.dataset.ok = got.ok ? 'yes' : 'no'; send.disabled = true; } }, h('label', {}, h('span', {}, T.message), text), slot, send, said));
   window.challenge = challenge; await challenge.ask();

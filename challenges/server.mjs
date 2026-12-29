@@ -1,5 +1,6 @@
 // The challenge range as a site of its own on this computer: a gallery, one challenge at a time, and a form that needs a token.
 //   node server.mjs [--port 9760] [--log out/challenges.jsonl] [--epoch-days 0] [--needs right,fresh,...] [--lang en]
+//   node server.mjs --study out/people [--each 20] [--hosts name.example]   people take part at /study; `node people.mjs out/people` counts
 import { createServer } from 'node:http';
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -9,15 +10,18 @@ import { parseArgs } from 'node:util';
 import { FAMILIES, GROUPS, LEVELS, SKILLS } from './src/families.mjs';
 import { Gate, LAYERS } from './src/gate.mjs';
 import { PLANS, Route, epochAt } from './src/policy.mjs';
+import { CONSENT, People } from './src/people.mjs';
 import { words } from './src/words.mjs';
 
 const here = file => readFileSync(new URL(file, import.meta.url)), TYPES = { png: 'image/png', wav: 'audio/wav' };
-const STATIC = new Map([['/client.js', ['text/javascript', here('public/client.js')]], ['/style.css', ['text/css', here('public/style.css')]], ['/gallery.js', ['text/javascript', here('public/gallery.js')]]]);
+const STATIC = new Map([['/client.js', ['text/javascript', here('public/client.js')]], ['/style.css', ['text/css', here('public/style.css')]], ['/gallery.js', ['text/javascript', here('public/gallery.js')]], ['/study.js', ['text/javascript', here('public/study.js')]]]);
 // An answer with its trace: minutes of movement are some hundred kilobytes. More than this is not an answer, and would fill the memory of the computer the range runs on.
 const LARGEST = 4 << 20;
 
-export function challengeSite({ lang = 'en', log = () => {}, epochDays = 0, clock = Date.now, gate: settings = {} } = {}) {
+export function challengeSite({ lang = 'en', log = () => {}, epochDays = 0, clock = Date.now, gate: settings = {}, study = null, hosts = [] } = {}) {
   const gate = new Gate({ clock, log, ...settings }), visitors = new Map(), orders = [];
+  // People are asked one question at a time, answer once, and are never turned away for how they moved: that is what is measured.
+  const people = study && new People(study.folder, { ...study, clock }), asked = new Map(), calm = study && new Gate({ clock, log: () => {}, needs: ['known', 'owner', 'fresh', 'once', 'form', 'right'], tries: 1 });
   const page = (T, title, main, script) => `<!doctype html><html lang="${T.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"></head><body>${main}<script type="module" src="${script}"></script></body></html>`;
   const publicView = (row, T) => {
     const { made } = row, src = o => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === 'src' ? `/a/${row.id}/${v}` : src(v)])) : Array.isArray(o) ? o.map(src) : o), family = FAMILIES.get(made.family);
@@ -25,7 +29,7 @@ export function challengeSite({ lang = 'en', log = () => {}, epochDays = 0, cloc
   };
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://range'), send = (status, type, body, headers = {}) => { res.writeHead(status, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store', 'content-security-policy': "default-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', ...headers }); res.end(body); }, json = (value, status = 200) => send(status, 'application/json', JSON.stringify(value));
-    if (!/^(127\.0\.0\.1|localhost|[\w-]+\.localhost)(:\d+)?$/.test(req.headers.host ?? '')) return send(403, 'text/plain', 'This range answers on this computer only.');
+    if (!/^(127\.0\.0\.1|localhost|[\w-]+\.localhost)(:\d+)?$/.test(req.headers.host ?? '') && !hosts.includes(req.headers.host)) return send(403, 'text/plain', 'This range answers on this computer only.');
     const cookie = /(?:^|; )visitor=([\w-]+)/.exec(req.headers.cookie ?? '')?.[1], visitor = cookie ?? randomBytes(12).toString('base64url'), fresh = cookie ? {} : { 'set-cookie': `visitor=${visitor}; Path=/; HttpOnly; SameSite=Strict` };
     const T = words(url.searchParams.get('lang') ?? visitors.get(visitor)?.lang ?? lang);
     try {
@@ -33,9 +37,24 @@ export function challengeSite({ lang = 'en', log = () => {}, epochDays = 0, cloc
       if (req.method === 'POST') { let size = 0; const parts = []; for await (const part of req) { size += part.length; if (size > LARGEST) return json({ error: 'too large' }, 413); parts.push(part); } body = JSON.parse(Buffer.concat(parts).toString('utf8') || '{}'); }
       const path = url.pathname;
       if (STATIC.has(path)) { const [type, bytes] = STATIC.get(path); return send(200, type, bytes); }
-      if (path.startsWith('/a/')) { const [, , id, name] = path.split('/'), asset = gate.get(id)?.made.assets[name]; if (!asset) return send(404, 'text/plain', 'gone'); const kind = asset.subarray(0, 4).toString('latin1') === 'RIFF' ? 'wav' : 'png'; res.writeHead(200, { 'content-type': TYPES[kind], 'content-length': asset.length, 'cache-control': 'no-store' }); return res.end(asset); }
+      if (path.startsWith('/a/')) { const [, , id, name] = path.split('/'), asset = (gate.get(id) ?? calm?.get(id))?.made.assets[name]; if (!asset) return send(404, 'text/plain', 'gone'); const kind = asset.subarray(0, 4).toString('latin1') === 'RIFF' ? 'wav' : 'png'; res.writeHead(200, { 'content-type': TYPES[kind], 'content-length': asset.length, 'cache-control': 'no-store' }); return res.end(asset); }
       if (path === '/') return send(200, 'text/html', page(T, T.title, `<main id="gallery" class="wide"></main>`, '/gallery.js'), fresh);
       if (path === '/list') return json({ words: T.page, groups: GROUPS.map(g => ({ id: g, name: T.group(g) })), levels: LEVELS, plans: Object.keys(PLANS), layers: LAYERS, skills: SKILLS, families: [...FAMILIES.values()].map(f => ({ id: f.id, name: T.family(f.id), group: f.group, mode: f.mode, skills: f.skills, senses: f.senses, instead: f.instead, like: f.like })) });
+      if (people && path === '/study') return send(200, 'text/html', page(T, T.page['study.title'], '<main id="study"></main>', '/study.js'), fresh);
+      if (people && path === '/study/join') { visitors.set(visitor, { lang: T.id }); return json({ who: people.join({ ...body, consent: body.consent }).who }); }
+      if (people && path.startsWith('/study/')) {
+        const p = people.person(body.who); if (!p) return json({ error: 'nobody by that code' }, 404);
+        if (path === '/study/next') { const i = p.plan.findIndex((_, n) => !p.done.some(d => d.i === n)); return json(i < 0 ? { done: true } : { i, of: p.plan.length }); }
+        if (path === '/study/skip') { people.trial(body.who, body.i, { outcome: 'skipped' }); return json({}); }
+        if (path === '/study/effort') { people.effort(body.who, body.i, body.effort); return json({}); }
+        if (path === '/study/withdraw') { people.withdraw(body.who); return json({}); }
+      }
+      if (people && path === '/ask' && body.study) {
+        const p = people.person(body.study), i = p?.plan.findIndex((_, n) => !p.done.some(d => d.i === n)) ?? -1; if (i < 0) return json({ error: 'nothing left' }, 409);
+        const row = calm.ask({ session: visitor, ...p.plan[i], epoch: p.epoch, lang: p.lang }); asked.set(row.id, { who: body.study, i }); return json({ words: words(p.lang).page, ...publicView(row, words(p.lang)) });
+      }
+      if (people && asked.has(body.id) && path === '/shown') { calm.shown(body.id); return json({}); }
+      if (people && asked.has(body.id) && path === '/answer') { const of = asked.get(body.id), got = calm.answer({ ...body, session: visitor }); asked.delete(body.id); people.trial(of.who, of.i, { outcome: got.layers.fresh === false ? 'late' : 'answered', right: got.right, off: got.off, took: got.took, pointer: body.pointer, trace: body.trace }); return json({ open: true, token: null, next: null }); }
       // One form, one gate, one thing that gets done. ?family=&level=&seed=&epoch=&plan=
       if (path === '/form') { visitors.set(visitor, { lang: T.id, route: new Route({ plan: url.searchParams.get('plan') ?? 'fixed', family: url.searchParams.get('family') ?? 'read-letters', level: Number(url.searchParams.get('level') ?? 1), seed: url.searchParams.get('seed') ?? visitor }), seed: url.searchParams.get('seed'), epoch: url.searchParams.get('epoch'), n: 0 }); return send(200, 'text/html', page(T, T.page.formTitle, `<main id="form"></main>`, '/client.js'), fresh); }
       if (path === '/ask') {
@@ -48,14 +67,14 @@ export function challengeSite({ lang = 'en', log = () => {}, epochDays = 0, cloc
       if (path === '/answer') { const result = gate.answer({ ...body, session: visitor }), v = visitors.get(visitor); v?.route.done(result.open); return json({ open: result.open, token: result.token, next: result.next }); }
       if (path === '/send') { const got = gate.redeem({ token: body.token, session: visitor, action: 'send' }); if (got.ok) { orders.push({ at: clock(), text: String(body.text ?? '') }); return json({ ok: true, receipt: orders.length }); } return json({ ok: false }, 403); }
       return send(404, 'text/plain', 'not here');
-    } catch (error) { log({ type: 'broken', at: clock(), path: url.pathname, error: String(error.stack ?? error) }); return json({ error: 'broken' }, 500); }
+    } catch (error) { if (error instanceof RangeError) return json({ error: error.message }, 400); log({ type: 'broken', at: clock(), path: url.pathname, error: String(error.stack ?? error) }); return json({ error: 'broken' }, 500); }
   });
   return { server, gate, orders, listen: port => new Promise(done => server.listen(port, '127.0.0.1', () => done(`http://127.0.0.1:${server.address().port}`))), close: () => new Promise(done => { server.close(done); server.closeAllConnections(); }) };
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const { values: o } = parseArgs({ options: { port: { type: 'string', default: '9760' }, log: { type: 'string' }, 'epoch-days': { type: 'string', default: '0' }, needs: { type: 'string' }, lang: { type: 'string', default: process.env.RANGE_LANG ?? 'en' } } });
+  const { values: o } = parseArgs({ options: { port: { type: 'string', default: '9760' }, log: { type: 'string' }, 'epoch-days': { type: 'string', default: '0' }, needs: { type: 'string' }, lang: { type: 'string', default: process.env.RANGE_LANG ?? 'en' }, study: { type: 'string' }, each: { type: 'string', default: '20' }, hosts: { type: 'string' } } });
   if (o.log) mkdirSync(dirname(resolve(o.log)), { recursive: true });
-  const site = challengeSite({ lang: o.lang, epochDays: Number(o['epoch-days']), gate: o.needs ? { needs: o.needs.split(',') } : {}, log: o.log ? row => appendFileSync(o.log, `${JSON.stringify(row)}\n`) : undefined });
+  const site = challengeSite({ lang: o.lang, epochDays: Number(o['epoch-days']), study: o.study ? { folder: resolve(o.study), each: Number(o.each) } : null, hosts: o.hosts?.split(',') ?? [], gate: o.needs ? { needs: o.needs.split(',') } : {}, log: o.log ? row => appendFileSync(o.log, `${JSON.stringify(row)}\n`) : undefined });
   console.log(await site.listen(Number(o.port)));
 }
