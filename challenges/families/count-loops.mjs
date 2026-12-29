@@ -9,7 +9,7 @@ export default {
   id: 'count-loops', group: 'count', mode: 'type', skills: ['see', 'count', 'steer'], senses: ['sight'], instead: 'hear-count',
   like: { 'Next-Gen CAPTCHAs': 'Illusory Ribbons' },
   // `tones`: colours for all bands together. With one colour for each the colours can be counted; with one for all they cannot.
-  levels: [{ columns: 3, rows: 2, unit: 42, most: 4, tones: 4, noise: 0 }, { columns: 3, rows: 2, unit: 42, most: 4, tones: 2, noise: 6 }, { columns: 3, rows: 3, unit: 36, most: 5, tones: 1, noise: 10 }, { columns: 4, rows: 3, unit: 33, most: 6, tones: 1, noise: 14 }, { columns: 5, rows: 3, unit: 28, most: 7, tones: 1, noise: 20 }],
+  levels: [{ columns: 3, rows: 3, unit: 36, most: 5, tones: 5, noise: 0 }, { columns: 3, rows: 3, unit: 36, most: 5, tones: 2, noise: 6 }, { columns: 4, rows: 3, unit: 33, most: 6, tones: 1, noise: 10 }, { columns: 5, rows: 3, unit: 28, most: 7, tones: 1, noise: 14 }, { columns: 5, rows: 4, unit: 26, most: 8, tones: 1, noise: 20 }],
   make({ rng, set, style }) {
     const X = 2 * set.columns, Y = 2 * set.rows, u = set.unit, EDGE = 12, W = X * u + 2 * EDGE, H = Y * u + 2 * EDGE, nodes = range((X + 1) * (Y + 1)).map(i => [i % (X + 1), Math.floor(i / (X + 1))]).filter(([x, y]) => (x + y) % 2), free = nodes.filter(([x, y]) => x > 0 && y > 0 && x < X && y < Y), wanted = rng.int(1, set.most);
     // A band is a list of [x, y, what the place does to it, direction in which it arrives].
@@ -48,5 +48,5 @@ export default {
   },
   judge: (answer, truth) => sameNumber(answer, truth.sum),
   solve: truth => String(truth.sum),
-  guess: (_view, rng) => String(rng.int(1, 6)),
+  guess: (_view, rng) => String(rng.int(1, 7)),
 };

@@ -2,13 +2,13 @@ import { Picture, moved, sheet } from '../src/paint.mjs';
 import { SHAPES, shape } from '../src/shapes.mjs';
 import { plain } from '../src/draw-c.mjs';
 
-const W = 264, H = 76, STEP = 100, SOONEST = 15, LATEST = 60, FLASH = 4, LAMPS = ['circle', 'star', 'square', 'heart', 'triangle', 'moon'];
+const W = 264, H = 76, STEP = 100, SOONEST = 15, LATEST = 75, FLASH = 4, LAMPS = ['circle', 'star', 'square', 'heart', 'triangle', 'moon'];
 /** Hold a button and let go when one lamp lights up. When that will be is seen, not known; other lamps flash before it. */
 export default {
   id: 'hold-signal', group: 'motion', mode: 'hold', skills: ['follow in time', 'wait'], senses: ['sight'], instead: 'hear-odd', atLeast: 1500,
   like: { 'Open CaptchaWorld': 'Hold Button' },
   // within: ms after the light in which letting go is right; flashes: how often another lamp flashes before.
-  levels: [{ lamps: 1, within: 1400, flashes: 0 }, { lamps: 2, within: 1200, flashes: 1 }, { lamps: 3, within: 1000, flashes: 3 }, { lamps: 4, within: 850, flashes: 5 }, { lamps: 5, within: 700, flashes: 7 }],
+  levels: [{ lamps: 1, within: 1300, flashes: 0 }, { lamps: 2, within: 1150, flashes: 1 }, { lamps: 3, within: 1000, flashes: 3 }, { lamps: 4, within: 850, flashes: 5 }, { lamps: 5, within: 700, flashes: 7 }],
   make({ rng, set, style }) {
     const look = plain(style), lamps = rng.shuffle(LAMPS).slice(0, set.lamps), wanted = rng.int(0, set.lamps - 1), others = lamps.map((_, i) => i).filter(i => i !== wanted), lit = rng.int(SOONEST, LATEST), length = LATEST + 16; // always as long as the longest: the number of frames must not say when
     const flashes = Array.from({ length: set.flashes }, () => ({ lamp: rng.pick(others), from: rng.int(4, lit - 1) })), on = (i, n) => (i === wanted ? n >= lit : flashes.some(f => f.lamp === i && n >= f.from && n < f.from + FLASH));

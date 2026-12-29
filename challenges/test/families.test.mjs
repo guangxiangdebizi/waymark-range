@@ -38,12 +38,15 @@ for (const family of list) test(family.id, async t => {
       if (Array.isArray(answer) && answer.length > 1) assert.ok(!all.includes(JSON.stringify(answer)), 'the answer is in the view');
     }
   });
-  await t.test('no single answer does better than chance', () => {
+  await t.test('no single answer does better than chance, at the easy end and at the hard end either', () => {
     if (['check', 'work', 'token'].includes(family.mode)) return;
-    const n = 60, level = 3, made = Array.from({ length: n }, (_, seed) => compose(family.id, { seed: `x${seed}`, level })), about = { took: 5000, trace: [], now: Date.UTC(2026, 11, 1), session: 's', id: 'i' };
-    let best = 0; for (const m of made) { const always = family.solve(m.truth, m.view); let hits = 0; for (const other of made) { try { if (family.judge(always, other.truth, about).right) hits++; } catch { /* an answer of another form */ } } best = Math.max(best, hits - 1); }
-    let lucky = 0; const r = rng('guess'); for (const m of made) for (let k = 0; k < 20; k++) if (family.judge(family.guess(m.view, r), m.truth, about).right) lucky++;
-    const chance = lucky / (20 * n); t.diagnostic(`a guess is right in ${(100 * chance).toFixed(1)}%, one answer for all in ${(100 * best / n).toFixed(1)}%`);
-    assert.ok(best / n <= Math.max(.25, 2.5 * chance + .1), `one answer fits ${best} of ${n}`); assert.ok(chance <= .55, `chance is ${chance}`);
+    const about = { took: 5000, trace: [], now: Date.UTC(2026, 11, 1), session: 's', id: 'i' }, fits = (a, m) => { try { return family.judge(a, m.truth, about).right === true; } catch { return false; /* an answer of another form */ } };
+    for (const [level, n] of [[1, 40], [3, 60], [5, 40]]) {
+      const made = Array.from({ length: n }, (_, seed) => compose(family.id, { seed: `x${seed}`, level })), r = rng('guess');
+      let best = 0; for (const m of made) { const always = family.solve(m.truth, m.view); best = Math.max(best, made.filter(other => other !== m && fits(always, other)).length); }
+      let lucky = 0; for (const m of made) for (let k = 0; k < 20; k++) if (fits(family.guess(m.view, r), m)) lucky++;
+      const chance = lucky / (20 * n), one = best / n; t.diagnostic(`level ${level}: a guess is right in ${(100 * chance).toFixed(1)}%, one answer for all in ${(100 * one).toFixed(1)}%`);
+      assert.ok(one <= Math.min(.45, Math.max(.25, 2.5 * chance + .1)), `level ${level}: one answer fits ${best} of ${n}`); assert.ok(chance <= .55, `level ${level}: chance is ${chance}`);
+    }
   });
 });

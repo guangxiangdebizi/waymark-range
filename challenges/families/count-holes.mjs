@@ -11,7 +11,7 @@ export default {
   id: 'count-holes', group: 'count', mode: 'type', skills: ['see', 'count', 'tell apart'], senses: ['sight'], instead: 'hear-count',
   like: { 'Next-Gen CAPTCHAs': 'Hole Counting' },
   // `most` holes in one shape, `hole` is their radius.
-  levels: [{ shapes: 3, most: 2, r: 44, hole: 8, spots: 0, bites: 0, noise: 0 }, { shapes: 4, most: 3, r: 40, hole: 7, spots: 0, bites: 0, noise: 8 }, { shapes: 5, most: 3, r: 36, hole: 6, spots: 4, bites: 0, noise: 14 }, { shapes: 6, most: 4, r: 33, hole: 5.5, spots: 6, bites: 4, noise: 18 }, { shapes: 8, most: 4, r: 28, hole: 5, spots: 9, bites: 7, noise: 24 }],
+  levels: [{ shapes: 4, most: 3, r: 40, hole: 8, spots: 0, bites: 0, noise: 0 }, { shapes: 5, most: 3, r: 37, hole: 7, spots: 0, bites: 0, noise: 8 }, { shapes: 5, most: 4, r: 36, hole: 6, spots: 4, bites: 0, noise: 14 }, { shapes: 6, most: 4, r: 33, hole: 5.5, spots: 6, bites: 4, noise: 18 }, { shapes: 8, most: 4, r: 28, hole: 5, spots: 9, bites: 7, noise: 24 }],
   make({ rng, set, style }) {
     const p = ground(rng, style, W, H, .7), share = n => { const out = Array(set.shapes).fill(0); for (let i = 0; i < n; i++) out[rng.int(0, set.shapes - 1)]++; return out.map(k => Math.min(k, 2)); }, spots = share(set.spots), bites = share(set.bites); let sum = 0;
     scatter(rng, set.shapes, W, H, set.r, { gap: 2, edge: 0 }).forEach(([x, y], i) => {
