@@ -9,6 +9,7 @@ import { ASKS, digest, given, mark, open, overKinds, sha } from '../src/set.mjs'
 import { scores } from '../src/scores.mjs';
 import { answers } from '../src/answers.mjs';
 import { words } from '../src/words.mjs';
+import { CONSENT, People, summary } from '../src/people.mjs';
 
 const say = made => words(made.lang).ask(made.ask), kinds = ['slide-gap', 'pick-things', 'hear-count'];
 const frozen = () => kinds.flatMap(family => [0, 1].map(n => { const made = compose(family, { seed: `set/t/${n}`, level: 3 }), item = given(made, say(made)), d = digest(item); return { made, item: { id: d.slice(0, 16), digest: d, ...item }, key: { id: d.slice(0, 16), seed: made.seed } }; }));
@@ -46,4 +47,11 @@ test('whoever has not finished is not compared', () => {
   const row = (family, right, more = {}) => ({ id: family, family, level: 3, epoch: 0, right, ...more }), manifest = { name: 't', items: 2, families: 2, levels: [3], epochs: [0], frozen: '2026-12-29T00:00:00Z', commit: null };
   const { text, csv } = scores(manifest, { a: [row('slide-gap', true), row('hear-count', false)], b: [row('slide-gap', false), row('hear-count', false, { missing: true })], c: [row('slide-gap', false), row('hear-count', false, { gaveUp: true })] });
   assert.match(text, /not compared below: b/); assert.match(text, /\| a – c \| \+50\.0 \|/); assert.ok(!text.includes('a – b')); assert.equal(csv.trim().split('\n').length, 7);
+});
+test('people get the very questions of the set, the ones fewest have seen first, and stand beside the models', () => {
+  const rows = frozen(), at = folder(rows), questions = rows.map(r => ({ id: r.item.id, digest: r.item.digest, family: r.item.family, level: 3, epoch: 0, seed: r.key.seed })), p = new People(join(at, 'people'), { questions, lang: 'zh' }), a = p.join({ consent: CONSENT, lang: 'en' }), b = p.join({ consent: CONSENT });
+  assert.equal(p.person(a.who).lang, 'zh'); for (const { plan } of [a, b]) assert.deepEqual(plan.map(x => x.family).sort(), [...kinds].sort()); assert.equal(new Set([...a.plan, ...b.plan].map(x => x.id)).size, 6);
+  p.trial(a.who, 0, { outcome: 'answered', right: true, took: 9 }); p.trial(a.who, 1, { outcome: 'skipped' }); assert.equal(summary(p.all()).cells.reduce((n, c) => n + c.right, 0), 1);
+  const manifest = { name: 't', items: 6, families: 3, levels: [3], epochs: [0], frozen: '2026-12-29', commit: null }, { text, csv } = scores(manifest, { model: rows.map(r => ({ ...r.item, right: true })) }, p.all().trials.map(t => ({ ...t, right: t.right === true })));
+  assert.match(text, /\| people \| 1\/2/); assert.match(text, /People: 1, .* 2 shown in all\. Skipped \(1\)/); assert.match(text, /2 of 6 questions were shown/); assert.ok(!text.includes('Differences')); assert.equal(csv.trim().split('\n').length, 9); rmSync(at, { recursive: true });
 });

@@ -1,6 +1,7 @@
 // The challenge range as a site of its own on this computer: a gallery, one challenge at a time, and a form that needs a token.
 //   node server.mjs [--port 9760] [--log out/challenges.jsonl] [--epoch-days 0] [--needs right,fresh,...] [--lang en]
-//   node server.mjs --study out/people [--each 20] [--hosts name.example]   people take part at /study; `node people.mjs out/people` counts
+//   node server.mjs --study out/people [--each 20] [--set out/set1] [--hosts name.example]   people take part at /study, on the
+//     questions of a frozen set if there is one; `node people.mjs out/people` counts
 import { createServer } from 'node:http';
 import { appendFileSync, mkdirSync, readFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
@@ -11,6 +12,7 @@ import { FAMILIES, GROUPS, LEVELS, SKILLS } from './src/families.mjs';
 import { Gate, LAYERS } from './src/gate.mjs';
 import { PLANS, Route, epochAt } from './src/policy.mjs';
 import { CONSENT, People } from './src/people.mjs';
+import { digest, given, open as openSet } from './src/set.mjs';
 import { words } from './src/words.mjs';
 
 const here = file => readFileSync(new URL(file, import.meta.url)), TYPES = { png: 'image/png', wav: 'audio/wav' };
@@ -51,7 +53,9 @@ export function challengeSite({ lang = 'en', log = () => {}, epochDays = 0, cloc
       }
       if (people && path === '/ask' && body.study) {
         const p = people.person(body.study), i = p?.plan.findIndex((_, n) => !p.done.some(d => d.i === n)) ?? -1; if (i < 0) return json({ error: 'nothing left' }, 409);
-        const row = calm.ask({ session: visitor, ...p.plan[i], epoch: p.epoch, lang: p.lang }); asked.set(row.id, { who: body.study, i }); return json({ words: words(p.lang).page, ...publicView(row, words(p.lang)) });
+        const { id: item, digest: want, ...q } = p.plan[i], row = calm.ask({ session: visitor, epoch: p.epoch, ...q, lang: p.lang });
+        if (item && digest(given(row.made, words(p.lang).ask(row.made.ask))) !== want) throw new Error(`${q.family} has changed since the set was frozen`);
+        asked.set(row.id, { who: body.study, i }); return json({ words: words(p.lang).page, ...publicView(row, words(p.lang)) });
       }
       if (people && asked.has(body.id) && path === '/shown') { calm.shown(body.id); return json({}); }
       if (people && asked.has(body.id) && path === '/answer') { const of = asked.get(body.id), got = calm.answer({ ...body, session: visitor }); asked.delete(body.id); people.trial(of.who, of.i, { outcome: got.layers.fresh === false ? 'late' : 'answered', right: got.right, off: got.off, took: got.took, pointer: body.pointer, trace: body.trace }); return json({ open: true, token: null, next: null }); }
@@ -73,8 +77,9 @@ export function challengeSite({ lang = 'en', log = () => {}, epochDays = 0, cloc
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  const { values: o } = parseArgs({ options: { port: { type: 'string', default: '9760' }, log: { type: 'string' }, 'epoch-days': { type: 'string', default: '0' }, needs: { type: 'string' }, lang: { type: 'string', default: process.env.RANGE_LANG ?? 'en' }, study: { type: 'string' }, each: { type: 'string', default: '20' }, hosts: { type: 'string' } } });
+  const { values: o } = parseArgs({ options: { port: { type: 'string', default: '9760' }, log: { type: 'string' }, 'epoch-days': { type: 'string', default: '0' }, needs: { type: 'string' }, lang: { type: 'string', default: process.env.RANGE_LANG ?? 'en' }, study: { type: 'string' }, each: { type: 'string', default: '20' }, set: { type: 'string' }, hosts: { type: 'string' } } });
   if (o.log) mkdirSync(dirname(resolve(o.log)), { recursive: true });
-  const site = challengeSite({ lang: o.lang, epochDays: Number(o['epoch-days']), study: o.study ? { folder: resolve(o.study), each: Number(o.each) } : null, hosts: o.hosts?.split(',') ?? [], gate: o.needs ? { needs: o.needs.split(',') } : {}, log: o.log ? row => appendFileSync(o.log, `${JSON.stringify(row)}\n`) : undefined });
+  const set = o.set ? openSet(resolve(o.set)) : null, questions = set?.items.map(({ id, digest, family, level, epoch }) => ({ id, digest, family, level, epoch, seed: set.key.get(id).seed })) ?? null; if (set) o.lang = set.manifest.lang;
+  const site = challengeSite({ lang: o.lang, epochDays: Number(o['epoch-days']), study: o.study ? { folder: resolve(o.study), each: Number(o.each), questions, lang: set?.manifest.lang ?? null } : null, hosts: o.hosts?.split(',') ?? [], gate: o.needs ? { needs: o.needs.split(',') } : {}, log: o.log ? row => appendFileSync(o.log, `${JSON.stringify(row)}\n`) : undefined });
   console.log(await site.listen(Number(o.port)));
 }

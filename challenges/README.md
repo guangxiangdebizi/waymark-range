@@ -35,6 +35,38 @@ node run.mjs --touch --lang zh --epochs 0,1,2 --out ../out/phone
 
 An interrupted run goes on where it stopped. Runs that broke are counted apart and never as a visitor's failure.
 
+## The same questions for every model
+
+A model that is asked on a live page gets another screenshot each time, and a second look costs as much as the first. For comparing models, freeze a set:
+
+```bash
+node set.mjs freeze --set ../out/set1 --seeds 10 --epochs 0,1      # questions, pictures and screenshots; the key in a file of its own
+MODEL_URL=http://127.0.0.1:11434/v1 MODEL_NAME=... node set.mjs ask --set ../out/set1 --as mymodel --answers "command:node models/chat.mjs"
+node set.mjs ask --set ../out/set1 --as guess --answers guess
+node set.mjs score --set ../out/set1                               # scores.md and scores.csv
+```
+
+- Every question is asked once. What has an answer is not asked again, and an error of the service is not an answer.
+- `manifest.json` names both files with their digests, the commit and the browser. A score is refused when a question no longer comes out of its seed the way it was frozen.
+- The mean gives every kind the same weight, and its interval draws whole kinds, because questions of one kind stand or fall together. Two models are compared on the same questions.
+- `models/chat.mjs` speaks OpenAI's chat format, which many services and local programs understand. It uses the same words for every model. It cannot hear, so it gives up on sounds, and the score says how often.
+
+Then let hands take the answers to the form. One line for each pair of answer and hand:
+
+```bash
+node run.mjs --set ../out/set1 --answers set:../out/set1/mymodel,solve --motions curve,bank:people.json,bank:generated.json --out ../out/cross
+```
+
+## People on the same questions
+
+```bash
+node server.mjs --study ../out/people --set ../out/set1 --hosts name.example    # people take part at /study; without --set, on questions of their own
+node people.mjs ../out/people                                                  # who did what, by kind and level
+node set.mjs score --set ../out/set1 --people ../out/people                    # people beside the models
+```
+
+Each person agrees first, gets each kind at most once, may skip, says how hard it was, and can take everything back with a code. Movements are kept only for those who agree to that in a box of its own. The questions that fewest people have seen come first. Names, addresses and mail are not asked for. The server itself listens on this computer only: putting it before other people takes a proxy of yours, and whatever your institution asks for before a study.
+
 ## Read the result
 
 | Column | Meaning |
@@ -56,4 +88,4 @@ A site does not stand still, and neither does a visitor:
 
 ## Limits
 
-Levels are ordered by their numbers, not by how hard people found them: no people have been measured here yet. The rules in `src/behaviour.mjs` are simple and public; learned detectors read the same traces in `paper/generation`. Sounds are tones, not speech. A right answer by `solve` is a test of the range and must not be reported as somebody's success.
+Levels are ordered by their numbers, not by how hard people found them: no people have been measured here yet, and no model's result is published here. The rules in `src/behaviour.mjs` are simple and public; learned detectors read the same traces in `paper/generation`. Sounds are tones, not speech. A right answer by `solve` is a test of the range and must not be reported as somebody's success.

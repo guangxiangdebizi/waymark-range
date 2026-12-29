@@ -11,8 +11,9 @@ const read = file => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').
 
 export class People {
   /** `each`: challenges a person gets. No kind comes twice for one person: the second time would measure practice. */
-  constructor(folder, { each = 20, families = [...FAMILIES.values()].filter(f => !['silent', 'elsewhere'].includes(f.group)).map(f => f.id), epoch = 0, clock = Date.now } = {}) {
-    mkdirSync(folder, { recursive: true }); Object.assign(this, { file: join(folder, 'people.jsonl'), each: Math.min(each, families.length), families, epoch, clock });
+  constructor(folder, { each = 20, questions = null, lang = null, families = questions ? [...new Set(questions.map(q => q.family))].sort() : [...FAMILIES.values()].filter(f => !['silent', 'elsewhere'].includes(f.group)).map(f => f.id), epoch = 0, clock = Date.now } = {}) {
+    // `questions`: those of a frozen set, [{ id, family, level, seed, epoch }]. Then people get the very questions that models got, in the language of the set.
+    mkdirSync(folder, { recursive: true }); Object.assign(this, { file: join(folder, 'people.jsonl'), each: Math.min(each, families.length), families, questions, lang, epoch, clock });
   }
   #write(row) { appendFileSync(this.file, `${JSON.stringify(row)}\n`); }
 
@@ -21,17 +22,17 @@ export class People {
     if (consent !== CONSENT) throw new RangeError('Consent comes first');
     const who = randomBytes(9).toString('base64url'), seed = randomBytes(6).toString('hex'), r = rng(seed), rows = read(this.file), filled = new Map();
     // Whoever was given a cell and left before it still counts as given: otherwise cells that people run away from would look empty and be handed out again and again.
-    for (const p of rows) if (p.type === 'joined') for (const x of p.plan) { const k = `${x.family}/${x.level}`; filled.set(k, (filled.get(k) ?? 0) + 1); }
-    const cells = r.shuffle(this.families).map(family => { const levels = r.shuffle(Array.from({ length: LEVELS }, (_, i) => i + 1)), level = levels.sort((a, b) => (filled.get(`${family}/${a}`) ?? 0) - (filled.get(`${family}/${b}`) ?? 0))[0]; return { family, level, n: filled.get(`${family}/${level}`) ?? 0 }; });
-    const plan = r.shuffle(cells.sort((a, b) => a.n - b.n).slice(0, this.each)).map(({ family, level }, i) => ({ family, level, seed: `${seed}/${i}` }));
-    this.#write({ type: 'joined', who, at: this.clock(), consent, traces: Boolean(traces), lang, device, epoch: this.epoch, plan }); return { who, plan };
+    for (const p of rows) if (p.type === 'joined') for (const x of p.plan) { for (const k of [`${x.family}/${x.level}`, x.id]) filled.set(k, (filled.get(k) ?? 0) + 1); }
+    const cells = r.shuffle(this.families).map(family => { if (this.questions) { const n = q => filled.get(q.id) ?? 0, q = r.shuffle(this.questions.filter(x => x.family === family)).sort((a, b) => n(a) - n(b))[0]; return { q, n: n(q) }; } const levels = r.shuffle(Array.from({ length: LEVELS }, (_, i) => i + 1)), level = levels.sort((a, b) => (filled.get(`${family}/${a}`) ?? 0) - (filled.get(`${family}/${b}`) ?? 0))[0]; return { family, level, n: filled.get(`${family}/${level}`) ?? 0 }; });
+    const plan = r.shuffle(cells.sort((a, b) => a.n - b.n).slice(0, this.each)).map(({ family, level, q }, i) => q ?? { family, level, seed: `${seed}/${i}` });
+    this.#write({ type: 'joined', who, at: this.clock(), consent, traces: Boolean(traces), lang: this.lang ?? lang, device, epoch: this.epoch, plan }); return { who, plan };
   }
   person(who) { const rows = read(this.file).filter(r => r.who === who), joined = rows.find(r => r.type === 'joined'); return joined ? { ...joined, done: rows.filter(r => r.type === 'trial') } : null; }
   /** One challenge is over: answered, skipped or out of time. `effort` 1 to 5 as the person says, or null. */
   trial(who, i, row) {
     const p = this.person(who); if (!p) throw new RangeError('Nobody by that code'); if (!p.plan[i] || p.done.some(d => d.i === i)) throw new RangeError('Not a challenge that is open');
     if (!['answered', 'skipped', 'late'].includes(row.outcome)) throw new RangeError('No such outcome');
-    this.#write({ type: 'trial', who, i, at: this.clock(), ...p.plan[i], epoch: p.epoch, outcome: row.outcome, right: row.outcome === 'answered' ? row.right === true : null, off: row.off ?? null, took: row.took ?? null, pointer: row.pointer ?? null, effort: null, ...(p.traces && row.trace ? { trace: row.trace } : {}) });
+    this.#write({ type: 'trial', who, i, at: this.clock(), epoch: p.epoch, ...p.plan[i], outcome: row.outcome, right: row.outcome === 'answered' ? row.right === true : null, off: row.off ?? null, took: row.took ?? null, pointer: row.pointer ?? null, effort: null, ...(p.traces && row.trace ? { trace: row.trace } : {}) });
   }
   effort(who, i, effort) { if (!Number.isInteger(effort) || effort < 1 || effort > 5) throw new RangeError('Effort is 1 to 5'); if (!this.person(who)?.done.some(d => d.i === i)) throw new RangeError('Not a challenge that is over'); this.#write({ type: 'effort', who, i, effort }); }
   /** Everything of a person goes, from the file itself. That somebody left is all that stays. */

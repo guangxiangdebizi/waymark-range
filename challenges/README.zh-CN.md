@@ -35,6 +35,38 @@ node run.mjs --touch --lang zh --epochs 0,1,2 --out ../out/phone
 
 中断后再运行会接着做。出故障的运行单独计数，不算作访问者失败。
 
+## 让每个模型做同一套题
+
+在活页面上考模型，每次截图都不一样，再看一眼的花费也和第一次相同。要比较模型，先冻结一套题：
+
+```bash
+node set.mjs freeze --set ../out/set1 --seeds 10 --epochs 0,1 --lang zh      # 题目、图片和截图；答案另放一个文件
+MODEL_URL=http://127.0.0.1:11434/v1 MODEL_NAME=... node set.mjs ask --set ../out/set1 --as mymodel --answers "command:node models/chat.mjs"
+node set.mjs ask --set ../out/set1 --as guess --answers guess
+node set.mjs score --set ../out/set1                                         # 得到 scores.md 和 scores.csv
+```
+
+- 每题只问一次。有了回答就不再问；服务报错不算回答。
+- `manifest.json` 记下两个文件的指纹、提交号和浏览器版本。如果同一个种子画出来的题和冻结时不一样，就拒绝判分。
+- 平均分里每种题型权重相同，区间按题型整组重抽，因为同一题型的题往往一起对、一起错。两个模型在同样的题上比较。
+- `models/chat.mjs` 使用 OpenAI 的对话格式，很多服务和本机程序都支持。它对每个模型说同样的话。它听不见声音，遇到声音题就放弃，成绩里会写明放弃了多少次。
+
+然后让不同的手把这些答案送进表单，每一对“答案 × 手”占一行：
+
+```bash
+node run.mjs --set ../out/set1 --answers set:../out/set1/mymodel,solve --motions curve,bank:people.json,bank:generated.json --out ../out/cross
+```
+
+## 让真人做同样的题
+
+```bash
+node server.mjs --study ../out/people --set ../out/set1 --hosts name.example    # 参与者打开 /study；不加 --set 就另外出题
+node people.mjs ../out/people                                                  # 按题型和难度看谁做得怎样
+node set.mjs score --set ../out/set1 --people ../out/people                    # 真人和模型排在一起
+```
+
+参与者先同意，每种题型最多做一道，可以跳过，做完说一下有多费劲，凭一个代码就能撤回自己的全部数据。动作要另外勾选同意才会保留。见过的人最少的题先出。不问姓名、地址和邮箱。服务器只在本机监听：要给别人用，需要你自己架代理，并先办好所在机构对研究的要求。
+
 ## 看结果
 
 | 列 | 含义 |
@@ -56,4 +88,4 @@ node run.mjs --touch --lang zh --epochs 0,1,2 --out ../out/phone
 
 ## 限度
 
-难度按题目参数排序，不代表真人的感受：这里还没有测过真人。`src/behaviour.mjs` 里的规则简单而且公开；`paper/generation` 用训练出来的检测器读同一批动作。声音题用的是音调，不是人声。`solve` 答对只说明靶场自己没有毛病，不能当作任何人的成绩。
+难度按题目参数排序，不代表真人的感受：这里还没有测过真人，也没有发布任何模型的成绩。`src/behaviour.mjs` 里的规则简单而且公开；`paper/generation` 用训练出来的检测器读同一批动作。声音题用的是音调，不是人声。`solve` 答对只说明靶场自己没有毛病，不能当作任何人的成绩。
