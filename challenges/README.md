@@ -50,6 +50,7 @@ node set.mjs score --set ../out/set1                               # scores.md a
 - `manifest.json` names both files with their digests, the commit and the browser. A score is refused when a question no longer comes out of its seed the way it was frozen.
 - The mean gives every kind the same weight, and its interval draws whole kinds, because questions of one kind stand or fall together. Two models are compared on the same questions.
 - `models/chat.mjs` speaks OpenAI's chat format, which many services and local programs understand. It uses the same words for every model. It cannot hear, so it gives up on sounds, and the score says how often.
+- A model should fail at the challenge and not at its form. Films are sent frame by frame, small pictures enlarged, positions asked for from 0 to 1000 across and down. `0` for a list of one is taken as `[0]`. The log keeps what the model said beside what was made of it. `MODEL_OPTIONS` adds fields to the request, for example `{"temperature":0}`.
 
 Then let hands take the answers to the form. One line for each pair of answer and hand:
 
