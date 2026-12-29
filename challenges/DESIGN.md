@@ -64,7 +64,7 @@ Rules that the tests hold every family to:
 | `slide` | one of `back: p, piece: { src, w, h }, track: [[x, y], ...], turns`; `turning: { src, w, h, turns }`; `frames: p` | 0 to 1 along the way |
 | `drag` | `back: p`, `items: [{ src, w, h, x, y }]` | middle of every item, `[[x, y], ...]` |
 | `swap` | `tiles: [p]`, `columns`; two are exchanged at a time | which tile is at each place |
-| `hold` | `ms` and `shows: 'bar' \| 'nothing'`, or `signal: p` that changes | ms held |
+| `hold` | `signal: p`, a film that runs while the button is held; nothing if the words give the time | ms held |
 | `trace` | `picture: p`, `start: [x, y]` | points of the line |
 | `react` | `picture: p` with frames; the keys 1 to 9 press the middle of the ninths of the picture | `[[ms, x, y], ...]` since the start |
 | `check`, `work` | see `check-box`, `work-hash` | true, a number |

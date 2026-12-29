@@ -7,7 +7,8 @@
 //   Films are sent frame by frame, in order, with the time between two frames: one tall picture would be shrunk until nothing is left of it.
 //   Small pictures are enlarged. That adds nothing to them, but models cut a picture into patches of a fixed size.
 //   Positions are asked for from 0 to 1000 across and down, which is how most models have learned to point, and turned into pixels here.
-//   One number for a list of one, or a number for its text, is taken as what it means.
+//   Turns are asked for in degrees and pictures behind a knob by their number: working out a share of the way is not the challenge.
+//   One number for a list of one, a number for its text, or tiles said row by row are taken as what they mean.
 // The model gets what a visitor sees: the question and the pictures. Sounds are not sent: it says null and that counts as giving up.
 import { appendFileSync } from 'node:fs';
 import { request as http } from 'node:http';
@@ -25,7 +26,7 @@ export const HOW = {
   type: () => 'Answer with the text or number to type, as a string.',
   pick: v => `The ${v.tiles?.length ?? v.board.columns * v.board.rows} cells are numbered from 0, by rows of ${v.columns ?? v.board.columns}. Answer with the list of numbers to choose${v.many ? '' : ', exactly one'}${v.none ? '; the list may be empty' : ''}.`,
   point: v => `Answer with a list of positions to click, in order${v.count ? `, ${v.count} of them` : ''}: [[x, y], ...]. ${at}`,
-  slide: v => (v.back ? `A piece moves with a knob, from its start to the end of its way. Its middle goes through ${JSON.stringify([0, .25, .5, .75, 1].map(t => there(v, v.track[Math.round(t * (v.track.length - 1))])))}. ${at} Answer with the position [x, y] where the middle of the piece belongs.` : v.turning ? `The knob turns the picture clockwise, from 0 to ${360 * (v.turning.turns ?? 1)} degrees. Answer with how far to move it, 0 to 1.` : `The knob goes through ${v.frames.frames} pictures, numbered from 0. Answer with (number of the right one, from 0, plus 0.5) divided by ${v.frames.frames}.`),
+  slide: v => (v.back ? `A piece moves with a knob, from its start to the end of its way. Its middle goes through ${JSON.stringify([0, .25, .5, .75, 1].map(t => there(v, v.track[Math.round(t * (v.track.length - 1))])))}. ${at} Answer with the position [x, y] where the middle of the piece belongs.` : v.turning ? `The knob turns the picture clockwise, from 0 to ${360 * (v.turning.turns ?? 1)} degrees. Answer with the number of degrees.` : `The knob goes through ${v.frames.frames} pictures, numbered from 0. Answer with the number of the right one.`),
   drag: v => `There are ${v.items.length} things to drag, now at ${JSON.stringify(v.items.map(i => there(v, [i.x, i.y])))}. Answer with where the middle of each belongs, as a list of positions in the same order: [[x, y], ...]. ${at}`,
   swap: v => `The ${v.tiles.length} tiles lie in rows of ${v.columns} and are numbered from 0 as they lie now. Answer with a list that says for each place which tile belongs there.`,
   hold: v => (v.signal ? `Answer with the ms after which to let go. The pictures follow one another every ${v.signal.step} ms.` : 'Answer with how many ms to hold the button.'),
@@ -40,8 +41,11 @@ export function meant(mode, view, answer) {
   if (mode === 'type') return typeof answer === 'number' ? String(answer) : answer;
   // The place on the board is what a model can see; how far the knob goes for it follows from the way.
   if (mode === 'slide' && view.back) { const p = list(Array.isArray(answer) && answer.length === 1 ? answer[0] : answer); return pair(p) ? nearest(view.track, back(view, p)).along : number(answer); }
-  if (mode === 'slide' || mode === 'hold') return number(Array.isArray(answer) && answer.length === 1 ? answer[0] : answer);
-  if (mode === 'pick' || mode === 'swap') { const one = number(answer); return typeof one === 'number' ? [one] : list(answer); }
+  if (mode === 'slide' || mode === 'hold') {
+    const n = number(Array.isArray(answer) && answer.length === 1 ? answer[0] : answer); if (typeof n !== 'number') return n;
+    return view.turning ? n / (360 * (view.turning.turns ?? 1)) : view.frames ? (n + .5) / view.frames.frames : n;
+  }
+  if (mode === 'pick' || mode === 'swap') { const one = number(answer); return typeof one === 'number' ? [one] : list(Array.isArray(answer) && answer.length && answer.every(Array.isArray) ? answer.flat() : answer); }
   if (['point', 'drag', 'trace'].includes(mode)) { let points = Array.isArray(answer) ? answer.map(p => (Array.isArray(p) ? list(p) : number(p))) : answer; if (pair(points)) points = [points]; return Array.isArray(points) && points.every(pair) ? points.map(p => back(view, p)) : answer; }
   if (mode === 'react') { let taps = Array.isArray(answer) ? answer.map(t => (Array.isArray(t) ? list(t) : number(t))) : answer; if (Array.isArray(taps) && taps.length === 3 && taps.every(Number.isFinite)) taps = [taps]; return Array.isArray(taps) && taps.every(t => Array.isArray(t) && t.length === 3 && t.every(Number.isFinite)) ? taps.map(([ms, x, y]) => [ms, ...back(view, [x, y])]) : answer; }
   return answer;

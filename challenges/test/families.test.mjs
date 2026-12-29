@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { FAMILIES, GROUPS, LEVELS, MODES, SKILLS, compose } from '../src/families.mjs';
+import { HOW, called } from '../models/chat.mjs';
 import { rng } from '../src/rng.mjs';
 import { words } from '../src/words.mjs';
 
@@ -36,6 +37,17 @@ for (const family of list) test(family.id, async t => {
       const made = compose(family.id, { seed, level: 1 + seed % LEVELS }), answer = family.solve(made.truth, made.view), all = told(made);
       assert.ok(!('truth' in made.view)); if (typeof answer === 'string' && answer.length > 2) assert.ok(!all.toLowerCase().includes(answer.toLowerCase()), 'the answer is in the view');
       if (Array.isArray(answer) && answer.length > 1) assert.ok(!all.includes(JSON.stringify(answer)), 'the answer is in the view');
+    }
+  });
+  await t.test('whoever gets the question on paper is told all that the page is told', () => {
+    if (['check', 'work', 'token'].includes(family.mode) || family.group === 'elsewhere') return;
+    // Fields that say how the page shows or takes something, and nothing about the answer. Sounds are sent or given up as a whole.
+    const known = ['kind', 'length', 'columns', 'start', 'turns', 'once', 'sound', 'trap'];
+    for (let level = 1; level <= LEVELS; level++) {
+      const { view } = compose(family.id, { seed: 1, level }), read = new Set(), spy = o => (o && typeof o === 'object' ? new Proxy(o, { get: (of, k) => { read.add(k); return spy(of[k]); } }) : o); HOW[family.mode](spy(view)); called(spy(view));
+      if (view.text) read.add('text'); if (view.tiles?.some(tile => tile.say)) read.add('say');
+      const silent = new Set(), walk = o => { for (const [k, v] of Object.entries(o)) { if (!Array.isArray(o) && !read.has(k) && !known.includes(k) && !['w', 'h', 'src', 'step', 'frames'].includes(k)) silent.add(k); else if (v && typeof v === 'object' && !known.includes(k)) walk(v); } }; walk(view);
+      assert.deepEqual([...silent], [], `level ${level}: the page knows more than the question says`);
     }
   });
   await t.test('no single answer does better than chance, at the easy end and at the hard end either', () => {

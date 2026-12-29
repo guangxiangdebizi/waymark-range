@@ -46,7 +46,7 @@ export class Challenge {
     for (const [type, name] of [['m', 'pointermove'], ['d', 'pointerdown'], ['u', 'pointerup']]) addEventListener(name, e => { if (type === 'd') this.pointer = e.pointerType || this.pointer; if (type === 'm') for (const c of e.getCoalescedEvents?.() ?? [e]) put('m', { timeStamp: c.timeStamp, isTrusted: e.isTrusted }, c.clientX, c.clientY); else put(type, e, e.clientX, e.clientY); }, o);
     addEventListener('keydown', e => { if (!e.repeat) put('k', e); }, o); addEventListener('keyup', e => put('K', e), o);
   }
-  #stop() { this.abort?.abort(); for (const box of this.playing ?? []) clearInterval(box.clock); clearInterval(this.beat); }
+  #stop() { this.abort?.abort(); for (const box of this.playing ?? []) clearInterval(box.clock); }
 
   // ---- pieces that several kinds share ----
   /** A picture, or frames one under another that are played. `play(i)` is told each frame. */
@@ -133,8 +133,8 @@ export class Challenge {
         draw(); body.append(grid);
       },
       hold: (body, v, T) => {
-        const bar = h('i.fill'), button = h('button.hold', { type: 'button' }, bar, h('span', {}, T.hold)), picture = v.signal ? this.#picture({ ...v.signal, wait: true, once: true }) : null; let since = null;
-        const down = e => { if (since !== null) return; e.preventDefault?.(); since = performance.now(); picture?.start(); if (v.shows !== 'nothing' && v.ms) this.beat = setInterval(() => at(bar, { width: `${clamp((performance.now() - since) / v.ms) * 100}%` }), 30); }, up = () => { if (since === null) return; const held = Math.round(performance.now() - since); since = null; clearInterval(this.beat); this.send(held); };
+        const button = h('button.hold', { type: 'button' }, h('span', {}, T.hold)), picture = v.signal ? this.#picture({ ...v.signal, wait: true, once: true }) : null; let since = null;
+        const down = e => { if (since !== null) return; e.preventDefault?.(); since = performance.now(); picture?.start(); }, up = () => { if (since === null) return; const held = Math.round(performance.now() - since); since = null; this.send(held); };
         button.addEventListener('pointerdown', e => { button.setPointerCapture(e.pointerId); down(e); }); button.addEventListener('pointerup', up); button.addEventListener('pointercancel', up);
         button.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) down(e); }); button.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') up(); });
         body.append(...[picture, button].filter(Boolean));

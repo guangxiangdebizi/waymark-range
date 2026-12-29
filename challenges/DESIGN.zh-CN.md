@@ -64,7 +64,7 @@
 | `slide` | 三选一：`back: p, piece: { src, w, h }, track: [[x, y], ...], turns`；`turning: { src, w, h, turns }`；`frames: p` | 沿途 0 到 1 |
 | `drag` | `back: p`、`items: [{ src, w, h, x, y }]` | 每件物品的中心 `[[x, y], ...]` |
 | `swap` | `tiles: [p]`、`columns`；一次交换两块 | 每个位置上是哪一块 |
-| `hold` | `ms` 加 `shows: 'bar' \| 'nothing'`；或会变化的 `signal: p` | 按住的毫秒数 |
+| `hold` | `signal: p`：按住期间播放的影片；题面已给出时长时为空 | 按住的毫秒数 |
 | `trace` | `picture: p`、`start: [x, y]` | 线上的点 |
 | `react` | 多帧的 `picture: p`；按键 1 到 9 等于点图片九宫格的中心 | 从开始算起的 `[[毫秒, x, y], ...]` |
 | `check`、`work` | 见 `check-box`、`work-hash` | 真、数字 |
