@@ -38,6 +38,8 @@ export class Hand {
 }
 
 const box = async (page, selector) => { const b = await page.locator(selector).boundingBox(); if (!b) throw new Error(`Not on the page: ${selector}`); return b; };
+/** Scrolls to it first if it is not on the screen, as a person does. Not for a pointer that is down. */
+const reach = async (page, selector) => { await page.locator(selector).scrollIntoViewIfNeeded(); return box(page, selector); };
 const inside = (b, r, part = .25) => [b.x + b.width * (.5 + (r.next() - .5) * 2 * part), b.y + b.height * (.5 + (r.next() - .5) * 2 * part)];
 
 /** Follows the link to the page where the answer is, opens what is closed there until it can be read, and comes back with it. `right` is asked again and again: some codes change. */
@@ -63,15 +65,15 @@ export async function act(hand, { mode, view, answer }) {
   if (view.sound) { await hand.click(inside(await box(page, `${scene} .play`), r)); await pause(view.sound.ms); }
   if (mode !== 'react') await pause(Math.max(0, ...[view.picture, view.show, view.board?.picture, view.tiles?.[0]].map(p => (p?.frames ? p.frames * p.step + (p.once ? 200 : 0) : 0))));
   if (mode === 'type') { await hand.click(inside(await box(page, `${scene} .body input[name=answer]`), r)); await hand.type(answer); }
-  else if (mode === 'pick') for (const i of answer) { await hand.click(inside(await box(page, `${scene} .cell[data-i="${i}"]`), r)); await pause(120); }
+  else if (mode === 'pick') for (const i of answer) { await hand.click(inside(await reach(page, `${scene} .cell[data-i="${i}"]`), r)); await pause(120); }
   else if (mode === 'point') for (const p of answer) { await hand.click(await spot(p)); await pause(140); }
   else if (mode === 'slide') { const rail = await box(page, `${scene} .rail`), knob = await box(page, `${scene} .knob`), from = [knob.x + knob.width / 2, knob.y + knob.height / 2]; await drag(from, [from[0] + answer * (rail.width - 44), from[1] + (r.next() - .5) * 6]); }
   else if (mode === 'drag') for (const [i, to] of answer.entries()) { const item = view.items[i]; if (Math.hypot(item.x - to[0], item.y - to[1]) < 1) continue; const b = await box(page, `${scene} .item[data-i="${i}"]`), from = [b.x + b.width / 2, b.y + b.height / 2]; await drag(from, await spot(to)); }
-  else if (mode === 'swap') { const now = view.tiles.map((_, i) => i); for (let place = 0; place < answer.length; place++) { if (now[place] === answer[place]) continue; const other = now.indexOf(answer[place]); for (const i of [place, other]) { await hand.click(inside(await box(page, `${scene} .cell[data-i="${i}"]`), r)); await pause(100); } [now[place], now[other]] = [now[other], now[place]]; } }
+  else if (mode === 'swap') { const now = view.tiles.map((_, i) => i); for (let place = 0; place < answer.length; place++) { if (now[place] === answer[place]) continue; const other = now.indexOf(answer[place]); for (const i of [place, other]) { await hand.click(inside(await reach(page, `${scene} .cell[data-i="${i}"]`), r)); await pause(100); } [now[place], now[other]] = [now[other], now[place]]; } }
   else if (mode === 'hold') { await hand.go(inside(await box(page, `${scene} .hold`), r)); await pause(60); await hand.press(); await pause(answer); await hand.release(); return; }
   else if (mode === 'trace') { await hand.go(await spot(answer[0])); await pause(60); await hand.press(); const motion = hand.motion; for (const p of answer.slice(1)) { const to = await spot(p); hand.motion = (a, b) => ({ points: [b], ms: Math.max(8, Math.hypot(b[0] - a[0], b[1] - a[1]) * 2.4 * (1 + .2 * r.next())) }); await hand.go(to); } hand.motion = motion; await hand.release(); }
   else if (mode === 'react') { const first = await spot(answer[0].slice(1)); await hand.click(inside(await box(page, `${scene} .play`), r)); const began = await page.evaluate(() => performance.timeOrigin + document.querySelector('.challenge .frames').began), clock = () => performance.timeOrigin + performance.now(); await hand.go(first); for (const [ms, x, y] of answer) { const to = await spot([x, y]), far = Math.hypot(to[0] - hand.at[0], to[1] - hand.at[1]); await until(began + ms - 260 - 130 * Math.log2(far / 24 + 1), clock); await hand.go(to); await until(began + ms, clock); await hand.press(); await pause(40); await hand.release(); } await until(began + view.picture.frames * view.picture.step + 60, clock); }
   else if (mode === 'check') { await hand.click(inside(await box(page, `${scene} .tick input`), r)); return; }
   else if (mode === 'work' || mode === 'token') return;
-  await pause(150); await hand.click(inside(await box(page, `${scene} .go`), r));
+  await pause(150); await hand.click(inside(await reach(page, `${scene} .go`), r));
 }
