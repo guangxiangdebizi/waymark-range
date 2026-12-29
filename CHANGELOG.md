@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add [paper experiments](paper/README.md): paired representation recounts, measured tool-reply traffic, full-size cost plans and evidence checks, interruption outcomes, long-run collection and offline field cohorts. Separate software checks, scheduled units and completed observations.
+
 - Add 12 quote-revisit jobs and six draft-interruption jobs for Waymark and Playwright. Check the decision, state transition, requests and actual writes separately.
 - Add [campaigns](work/CAMPAIGNS.md) with configurable factors, frozen baselines, failure-triggered follow-ups, held-out seeds and matched build comparisons.
 - Add a separate [local usability study](study/README.md) with picture and word-list formats, adaptive guidance, optional timing, withdrawal and offline analysis. It shares no records with the arena.

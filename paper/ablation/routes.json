@@ -1,0 +1,4 @@
+{
+  "deepseek-flash": "gateway:deepseek-flash:gateway-usage-map/1@a2a9060d6ebd",
+  "gpt-5.4-2026-03-05": "openai-responses:gpt-5.4-2026-03-05"
+}

@@ -1,0 +1,35 @@
+{
+  "schema": "waymark-field-plan/1",
+  "revision": 1,
+  "minimumGroup": 5,
+  "families": {
+    "review": [
+      1
+    ],
+    "collection": [
+      1
+    ],
+    "office": [
+      1
+    ]
+  },
+  "faults": {
+    "review": [
+      "cancel",
+      "repeat",
+      "resume"
+    ],
+    "collection": [
+      "gap",
+      "restored",
+      "missed"
+    ],
+    "office": [
+      "restart",
+      "expired",
+      "reconfirm"
+    ]
+  },
+  "maintenance": [],
+  "calendar": []
+}

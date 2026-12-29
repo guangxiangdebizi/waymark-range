@@ -1,0 +1,29 @@
+# Paper experiments
+
+[Simplified Chinese](README.zh-CN.md) · [Waymark Range](../README.md) · [Methods and limits](../docs/experiments.md)
+
+Start with the claim, not the easiest number to collect. A smaller snapshot text field can coexist with a larger full reply. Fewer replies can reduce tool traffic without reducing model usage. A lower bill can result from giving up earlier. Test those claims separately.
+
+| Question | Entry point | Evidence and limits |
+|---|---|---|
+| E1: Which representation retains task facts? | [Recount two builds](representation/README.md) | Tokenizer-verified field, complete snapshot and additional reads. Equal-page and pooled results, task facts, missing pairs. Six static pages, not an API bill. |
+| E1b: What changes if the same values are read together? | [Run matched local jobs](traffic/README.md) | Three read policies, real browser calls and identical site decisions. Replicate on new seeds. This measures a protocol intervention, not model planning. |
+| E2: What is the total cost per successful task? | [Freeze and verify](ablation/README.md) | Full native plans, separate comparator schedule, analysis registrations, reference-cost checks. Execution requires real adapters, independent ledgers and model access. |
+| E5c: Did a workflow resume correctly or stop as requested? | [Adjudicate interruption outcomes](interruptions/README.md) | 100 matched observation slots. Manual outcome logs must be normalized first. Correct stopping and successful completion are separate. |
+| E6: Does the service stay reliable? | [Collect and verify long runs](reliability/README.md) | Four continuous 72-hour slots, minute sampling and observed exposure. Diagnostics, gaps and restarts do not count as completed slots. |
+| E7: How often does an authorized workload finish? | [Field cohorts](field/README.md) | Separate 28-day population, extensions, natural cases, drills and paired replicas. Requires independently authorized source counts and receipts. |
+
+These modules do not establish results for workspace isolation (E3), human behavior or generative models (E4), challenge classification or recognition (E5a/b), short-load and fault matrices, or live benchmark execution. The separate [verification usability exercise](../study/README.md) measures user experience; it cannot fill any of those cells.
+
+## Start locally
+
+Node 22.13 or newer. These commands make no model calls. Use the individual guides for optional trusted Waymark dependencies and local measurements.
+
+```sh
+node --test "paper/*/*.test.mjs"
+node paper/interruptions/cli.mjs plan
+node paper/reliability/cli.mjs plan
+node paper/field/cli.mjs --plan paper/field/plan.json
+```
+
+Before a run, freeze the units, independent sources, controls, build and schedule. Keep raw inputs, registrations, reports and run folders private, outside the tracked tree or under `out/`. Never feed live account data to the example files. Preserve the failed runs. Record a new version rather than revising a comparison after seeing its result.

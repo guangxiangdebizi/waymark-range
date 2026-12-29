@@ -1,0 +1,129 @@
+{
+  "schema": "waymark-field-data/1",
+  "kind": "synthetic",
+  "approved": true,
+  "planHash": "bed2f8b77571924901144002f07eaf635eed057a5f29a9448a30e1f9a99fd43e",
+  "days": 28,
+  "complete": {
+    "review": {
+      "schedule": true,
+      "events": true,
+      "receipts": true
+    },
+    "collection": {
+      "schedule": true,
+      "events": true,
+      "receipts": true
+    },
+    "office": {
+      "schedule": true,
+      "events": true,
+      "receipts": true
+    }
+  },
+  "jobs": [
+    {
+      "id": 1,
+      "flow": "review",
+      "family": 1,
+      "at": 10,
+      "due": 50,
+      "event": "cancel",
+      "write": false
+    },
+    {
+      "id": 2,
+      "flow": "collection",
+      "family": 1,
+      "at": 10,
+      "due": 50,
+      "event": "normal",
+      "write": true
+    },
+    {
+      "id": 3,
+      "flow": "office",
+      "family": 1,
+      "at": 10,
+      "due": 50,
+      "event": "restart",
+      "write": false
+    }
+  ],
+  "attempts": [
+    {
+      "id": 1,
+      "job": 1,
+      "at": 11,
+      "result": "stopped",
+      "waits": [
+        20
+      ],
+      "restored": null,
+      "visit": "none"
+    },
+    {
+      "id": 2,
+      "job": 2,
+      "at": 15,
+      "result": "done",
+      "waits": [],
+      "restored": null,
+      "visit": "clear"
+    }
+  ],
+  "receipts": [
+    {
+      "id": 1,
+      "attempt": 2,
+      "at": 20,
+      "kind": "write",
+      "matched": true,
+      "change": 1,
+      "checked": 2,
+      "correct": 2
+    }
+  ],
+  "changes": [
+    {
+      "id": 1,
+      "job": 2
+    }
+  ],
+  "restarts": [
+    {
+      "id": 1,
+      "job": 3,
+      "result": "unknown",
+      "region": null
+    }
+  ],
+  "observed": [
+    {
+      "start": 0,
+      "end": 60
+    }
+  ],
+  "activity": [
+    {
+      "space": 1,
+      "start": 0,
+      "end": 40
+    },
+    {
+      "space": 2,
+      "start": 30,
+      "end": 55
+    }
+  ],
+  "processes": [
+    {
+      "start": 0,
+      "end": 60
+    }
+  ],
+  "outages": [],
+  "memory": [],
+  "controls": [],
+  "drills": []
+}

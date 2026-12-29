@@ -14,6 +14,7 @@
 - [跨版本实验](../work/CAMPAIGNS.zh-CN.md)
 - [对比验证体验](../study/README.zh-CN.md)
 - [实验设计与文献](experiments.zh-CN.md)
+- [复现实验与导出论文数据](../paper/README.zh-CN.md)
 
 ## 在一台电脑上试用
 

@@ -1,0 +1,9 @@
+{
+  "study": "browser-cost-v1",
+  "seed": "20261220",
+  "models": [
+    "deepseek-flash",
+    "gpt-5.4-2026-03-05"
+  ],
+  "reps": 3
+}

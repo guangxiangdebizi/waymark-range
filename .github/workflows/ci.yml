@@ -42,6 +42,8 @@ jobs:
         run: npm test
       - name: Check the usability protocol and offline summaries
         run: node --test study/*.test.mjs
+      - name: Check paper protocols and evidence accounting
+        run: node --test paper/*/*.test.mjs
 
   browser:
     needs: unit

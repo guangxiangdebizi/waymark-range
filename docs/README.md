@@ -14,6 +14,7 @@ Choose a guide for observing a browser on your own site, reading the evidence or
 - [Run a campaign across builds](../work/CAMPAIGNS.md)
 - [Compare verification formats](../study/README.md)
 - [Experimental design and sources](experiments.md)
+- [Reproduce the paper measurements](../paper/README.md)
 
 ## Try it on one computer
 
