@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { onTrack } from '../src/draw-b.mjs';
 import { ASKS, FAMILIES, MODES, compose } from '../src/families.mjs';
 import { program } from '../src/answers.mjs';
-import { HOW, called, frames, meant, question, read } from '../models/chat.mjs';
+import { HOW, called, complete, frames, meant, question, read } from '../models/chat.mjs';
 
 const row = (id, more = {}) => { const m = compose(id, { seed: 3, level: 2 }); return { id: 1, family: id, mode: m.mode, level: 2, ask: 'Do it.', view: m.view, assets: Object.fromEntries(Object.entries(m.assets).map(([k, v]) => [k, v.toString('base64')])), screenshot: 'iVBORw0KGgo=', truth: undefined, ...more, m }; };
 test('every mode has its way to say an answer, and no question holds the truth', () => {
@@ -36,6 +36,10 @@ test('what a model means is taken as that, and nothing else is made of it', () =
   for (const id of ASKS) for (const level of [1, 5]) { const m = compose(id, { seed: 5, level }), f = FAMILIES.get(id), got = meant(m.mode, m.view, say(m, f.solve(m.truth, m.view))); assert.equal(f.judge(got, m.truth, { took: 5000, trace: [], now: Date.UTC(2026, 11, 1), session: 's', id: 'i' }).right, true, `${id} ${level}`); }
   const v = { picture: { w: 320, h: 200 } }; assert.deepEqual(meant('point', v, [500, 500]), [[160, 100]]); assert.deepEqual(meant('pick', {}, 0), [0]); assert.deepEqual(meant('pick', {}, ['1', 2]), [1, 2]); assert.equal(meant('type', {}, 12), '12'); assert.equal(meant('hold', {}, '1500'), 1500); assert.equal(meant('pick', {}, null), null);
   assert.equal(meant('pick', {}, 'the first'), 'the first'); assert.deepEqual(meant('point', v, [[1, 2, 3]]), [[1, 2, 3]]); assert.deepEqual(meant('react', v, [300, 500, 500]), [[300, 160, 100]]); assert.deepEqual(meant('swap', {}, [[0, 1], [3, 2]]), [0, 1, 3, 2]); assert.equal(meant('slide', { turning: { turns: 2 } }, '180'), .25); assert.equal(meant('slide', { frames: { frames: 4 } }, [1]), .375);
+});
+test('a tool that was called instead of an answer is not lost', async t => {
+  const server = createServer(async (req, res) => { for await (const c of req) void c; res.end(JSON.stringify({ choices: [{ message: { content: null, tool_calls: [{ type: 'function', function: { name: 'computer_use', arguments: '{"action":"left_click","coordinate":[500,411]}' } }] }, finish_reason: 'tool_calls' }] })); }); server.listen(0, '127.0.0.1'); await once(server, 'listening'); t.after(() => server.close());
+  assert.equal((await complete({ url: `http://127.0.0.1:${server.address().port}`, model: 'stub', options: {}, messages: [] })).said, '<tool_call>{"name":"computer_use","arguments":{"action":"left_click","coordinate":[500,411]}}</tool_call>');
 });
 test('a service that fails is reported for that question only, and the next one is asked all the same', async t => {
   let n = 0; const server = createServer(async (req, res) => { for await (const c of req) void c; if (n++) return res.end(JSON.stringify({ choices: [{ message: { content: '{"answer": "OK"}' } }] })); res.writeHead(500); res.end('no'); }); server.listen(0, '127.0.0.1'); await once(server, 'listening'); t.after(() => server.close());

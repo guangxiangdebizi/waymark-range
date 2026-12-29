@@ -91,7 +91,10 @@ export async function complete({ url, key, model, options, messages }) {
   const got = await post(`${url.replace(/\/$/, '')}/chat/completions`, { 'content-type': 'application/json', ...(key ? { authorization: `Bearer ${key}` } : {}) }, JSON.stringify({ ...options, model, messages }));
   // An error of the service is not a wrong answer: whoever asks must hear of it.
   if (got.status !== 200) throw new Error(`The model's service answered ${got.status}`);
-  const data = JSON.parse(got.text), first = data.choices?.[0]; return { said: first?.message?.content ?? '', ended: first?.finish_reason ?? null, thought: first?.message?.reasoning_content ?? null, usage: data.usage ?? null, reported: data.model ?? null };
+  const data = JSON.parse(got.text), first = data.choices?.[0];
+  // Models that were trained to use tools call one instead of saying something. It is put back into the text, the way they write it.
+  const calls = (first?.message?.tool_calls ?? []).map(({ function: f }) => { let given = f?.arguments; try { given = JSON.parse(given); } catch { /* as it came */ } return `<tool_call>${JSON.stringify({ name: f?.name, arguments: given })}</tool_call>`; });
+  return { said: [first?.message?.content, ...calls].filter(Boolean).join('\n'), ended: first?.finish_reason ?? null, thought: first?.message?.reasoning_content ?? null, usage: data.usage ?? null, reported: data.model ?? null };
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
