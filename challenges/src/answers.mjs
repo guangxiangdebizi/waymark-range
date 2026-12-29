@@ -5,6 +5,7 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import { basename, dirname, join } from 'node:path';
+import { elsewhere } from './drive.mjs';
 import { digest, given, lines, open as openSet } from './set.mjs';
 
 /** One line for a program: the question, what the page was given, and how it looks. */
@@ -31,7 +32,9 @@ function said(name) {
 }
 
 export async function answers(names) {
-  const out = { solve: async ({ made, family }) => family.solve(made.truth, made.view), guess: async ({ made, family, rng }) => family.guess(made.view, rng) }, open = [];
+  const out = { // An answer that lives on another page is looked up there: that shows that a visitor can get it, and not only that the range knows it.
+    solve: async ({ made, family, page }) => { const right = () => family.solve(made.truth, made.view, Date.now()); return made.view.mail || made.view.device ? elsewhere(page, right) : right(); },
+    guess: async ({ made, family, rng }) => family.guess(made.view, rng) }, open = [];
   for (const name of names) {
     if (out[name]) continue;
     if (name.startsWith('set:')) { out[name] = said(name.slice(4)); continue; }

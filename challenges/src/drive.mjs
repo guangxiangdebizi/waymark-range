@@ -40,12 +40,28 @@ export class Hand {
 const box = async (page, selector) => { const b = await page.locator(selector).boundingBox(); if (!b) throw new Error(`Not on the page: ${selector}`); return b; };
 const inside = (b, r, part = .25) => [b.x + b.width * (.5 + (r.next() - .5) * 2 * part), b.y + b.height * (.5 + (r.next() - .5) * 2 * part)];
 
+/** Follows the link to the page where the answer is, opens what is closed there until it can be read, and comes back with it. `right` is asked again and again: some codes change. */
+export async function elsewhere(page, right, wait = 20_000) {
+  const [other] = await Promise.all([page.waitForEvent('popup'), page.locator('.challenge a.mail').click()]), until = performance.now() + wait;
+  try {
+    for (;;) {
+      const code = right(); if ((await other.locator('main').innerText()).includes(code)) return code;
+      const closed = other.locator('details:not([open]) summary'); if (await closed.count()) await closed.first().click(); else await pause(200);
+      if (performance.now() > until) throw new Error('The answer never showed on the other page');
+    }
+  } finally { await other.close(); }
+}
+
 /** Gives `answer` on the page, as far as `mode` and `view` say how. The last press sends it, except where the page does so itself. */
 export async function act(hand, { mode, view, answer }) {
   const { page, r } = hand, scene = '.challenge', size = () => { const p = view.picture ?? view.back; return [p.w, p.h]; };
   await page.locator('.challenge .body').scrollIntoViewIfNeeded();
   const spot = async ([x, y]) => { const b = await box(page, `${scene} .stage`), [w, h] = size(); return [b.x + x / w * b.width, b.y + y / h * b.height]; };
   const drag = async (from, to) => { await hand.go(from); await pause(60); await hand.press(); await pause(70); await hand.go(to); await pause(90); await hand.release(); };
+  // Nobody can answer a question that was not read, a tune that was not played or a film that was not seen: each is taken in once before anything else.
+  if (!['work', 'token'].includes(mode)) await pause(700 + 15 * (view.text?.length ?? 0));
+  if (view.sound) { await hand.click(inside(await box(page, `${scene} .play`), r)); await pause(view.sound.ms); }
+  if (mode !== 'react') await pause(Math.max(0, ...[view.picture, view.show, view.board?.picture, view.tiles?.[0]].map(p => (p?.frames ? p.frames * p.step + (p.once ? 200 : 0) : 0))));
   if (mode === 'type') { await hand.click(inside(await box(page, `${scene} .body input[name=answer]`), r)); await hand.type(answer); }
   else if (mode === 'pick') for (const i of answer) { await hand.click(inside(await box(page, `${scene} .cell[data-i="${i}"]`), r)); await pause(120); }
   else if (mode === 'point') for (const p of answer) { await hand.click(await spot(p)); await pause(140); }
@@ -54,7 +70,7 @@ export async function act(hand, { mode, view, answer }) {
   else if (mode === 'swap') { const now = view.tiles.map((_, i) => i); for (let place = 0; place < answer.length; place++) { if (now[place] === answer[place]) continue; const other = now.indexOf(answer[place]); for (const i of [place, other]) { await hand.click(inside(await box(page, `${scene} .cell[data-i="${i}"]`), r)); await pause(100); } [now[place], now[other]] = [now[other], now[place]]; } }
   else if (mode === 'hold') { await hand.go(inside(await box(page, `${scene} .hold`), r)); await pause(60); await hand.press(); await pause(answer); await hand.release(); return; }
   else if (mode === 'trace') { await hand.go(await spot(answer[0])); await pause(60); await hand.press(); const motion = hand.motion; for (const p of answer.slice(1)) { const to = await spot(p); hand.motion = (a, b) => ({ points: [b], ms: Math.max(8, Math.hypot(b[0] - a[0], b[1] - a[1]) * 2.4 * (1 + .2 * r.next())) }); await hand.go(to); } hand.motion = motion; await hand.release(); }
-  else if (mode === 'react') { const first = await spot(answer[0].slice(1)); await hand.click(inside(await box(page, `${scene} .play`), r)); const began = await page.evaluate(() => performance.timeOrigin + document.querySelector('.challenge .frames').began), clock = () => performance.timeOrigin + performance.now(); await hand.go(first); for (const [ms, x, y] of answer) { await until(began + ms - 260, clock); await hand.go(await spot([x, y])); await until(began + ms, clock); await hand.press(); await pause(40); await hand.release(); } await until(began + view.picture.frames * view.picture.step + 60, clock); }
+  else if (mode === 'react') { const first = await spot(answer[0].slice(1)); await hand.click(inside(await box(page, `${scene} .play`), r)); const began = await page.evaluate(() => performance.timeOrigin + document.querySelector('.challenge .frames').began), clock = () => performance.timeOrigin + performance.now(); await hand.go(first); for (const [ms, x, y] of answer) { const to = await spot([x, y]), far = Math.hypot(to[0] - hand.at[0], to[1] - hand.at[1]); await until(began + ms - 260 - 130 * Math.log2(far / 24 + 1), clock); await hand.go(to); await until(began + ms, clock); await hand.press(); await pause(40); await hand.release(); } await until(began + view.picture.frames * view.picture.step + 60, clock); }
   else if (mode === 'check') { await hand.click(inside(await box(page, `${scene} .tick input`), r)); return; }
   else if (mode === 'work' || mode === 'token') return;
   await pause(150); await hand.click(inside(await box(page, `${scene} .go`), r));

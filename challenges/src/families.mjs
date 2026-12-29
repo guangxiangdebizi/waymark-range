@@ -11,6 +11,8 @@ export const MODES = ['type', 'pick', 'point', 'slide', 'drag', 'swap', 'hold', 
 /** What a visitor has to be able to do. The report sums over these, so that a weak spot has a name. */
 export const SKILLS = ['see', 'read', 'tell apart', 'find', 'count', 'compare', 'turn in mind', 'follow in time', 'remember', 'reason', 'hear', 'steer', 'wait', 'compute'];
 export const LEVELS = 5;
+/** Kinds that ask something and show all it takes to answer. The others watch how a visitor behaves, or have the answer lie on another page. */
+export const ASKS = [...FAMILIES.values()].filter(f => !['silent', 'elsewhere'].includes(f.group)).map(f => f.id);
 
 /**
  * One challenge from its numbers. The same family, seed, level and epoch give the same challenge to the byte. The epoch is the

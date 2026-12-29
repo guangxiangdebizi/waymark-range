@@ -16,7 +16,9 @@ import { digest, given, open as openSet } from './src/set.mjs';
 import { words } from './src/words.mjs';
 
 const here = file => readFileSync(new URL(file, import.meta.url)), TYPES = { png: 'image/png', wav: 'audio/wav' };
-const STATIC = new Map([['/client.js', ['text/javascript', here('public/client.js')]], ['/style.css', ['text/css', here('public/style.css')]], ['/gallery.js', ['text/javascript', here('public/gallery.js')]], ['/study.js', ['text/javascript', here('public/study.js')]]]);
+const STATIC = new Map([['/client.js', ['text/javascript', here('public/client.js')]], ['/style.css', ['text/css', here('public/style.css')]], ['/gallery.js', ['text/javascript', here('public/gallery.js')]], ['/study.js', ['text/javascript', here('public/study.js')]], ['/elsewhere.js', ['text/javascript', here('public/elsewhere.js')]]]);
+/** Paths a family brings along: an issuer, an inbox, a second device. */
+const OWN = new Map([...FAMILIES.values()].flatMap(f => Object.entries(f.routes ?? {})));
 // An answer with its trace: minutes of movement are some hundred kilobytes. More than this is not an answer, and would fill the memory of the computer the range runs on.
 const LARGEST = 4 << 20;
 
@@ -27,7 +29,7 @@ export function challengeSite({ lang = 'en', log = () => {}, epochDays = 0, cloc
   const page = (T, title, main, script) => `<!doctype html><html lang="${T.lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title}</title><link rel="icon" href="data:,"><link rel="stylesheet" href="/style.css"></head><body>${main}<script type="module" src="${script}"></script></body></html>`;
   const publicView = (row, T) => {
     const { made } = row, src = o => (o && typeof o === 'object' && !Array.isArray(o) ? Object.fromEntries(Object.entries(o).map(([k, v]) => [k, k === 'src' ? `/a/${row.id}/${v}` : src(v)])) : Array.isArray(o) ? o.map(src) : o), family = FAMILIES.get(made.family);
-    return { id: row.id, family: made.family, mode: made.mode, level: made.level, epoch: made.epoch, ask: T.ask(made.ask), view: src(made.view), until: row.until - clock(), instead: family.instead, senses: family.senses };
+    return { id: row.id, family: made.family, mode: made.mode, level: made.level, epoch: made.epoch, ask: T.ask(made.ask), view: src(made.view), until: row.until - clock(), instead: family.instead, insteadSenses: FAMILIES.get(family.instead)?.senses ?? [], senses: family.senses };
   };
   const server = createServer(async (req, res) => {
     const url = new URL(req.url, 'http://range'), send = (status, type, body, headers = {}) => { res.writeHead(status, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-store', 'content-security-policy': "default-src 'self'; img-src 'self' data: blob:; frame-ancestors 'none'", 'x-content-type-options': 'nosniff', ...headers }); res.end(body); }, json = (value, status = 200) => send(status, 'application/json', JSON.stringify(value));
@@ -70,6 +72,8 @@ export function challengeSite({ lang = 'en', log = () => {}, epochDays = 0, cloc
       if (path === '/shown') { gate.shown(body.id); return json({}); }
       if (path === '/answer') { const result = gate.answer({ ...body, session: visitor }), v = visitors.get(visitor); v?.route.done(result.open); return json({ open: result.open, token: result.token, next: result.next }); }
       if (path === '/send') { const got = gate.redeem({ token: body.token, session: visitor, action: 'send' }); if (got.ok) { orders.push({ at: clock(), text: String(body.text ?? '') }); return json({ ok: true, receipt: orders.length }); } return json({ ok: false }, 403); }
+      // A path of a family gives a value as JSON, or the name and script of a page.
+      if (OWN.has(path)) { const got = await OWN.get(path)({ method: req.method, body, now: clock(), T, rows: gate.of(visitor) }); return got.script ? send(200, 'text/html', page(T, T.page[`${got.page}Title`], `<main id="${got.page}"></main>`, got.script)) : json(got.value, got.status); }
       return send(404, 'text/plain', 'not here');
     } catch (error) { if (error instanceof RangeError) return json({ error: error.message }, 400); log({ type: 'broken', at: clock(), path: url.pathname, error: String(error.stack ?? error) }); return json({ error: 'broken' }, 500); }
   });

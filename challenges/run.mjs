@@ -43,7 +43,7 @@ async function one(job) {
   try {
     const r = rng(job.key), cdp = await context.newCDPSession(page), hand = new Hand(page, cdp, { motion: motions[job.motion], rng: r, touch: Boolean(o.touch) });
     await page.goto(`${origin}/form?${new URLSearchParams({ family: job.family, level: job.level, seed: job.seed, epoch: job.epoch, lang: o.lang })}`); await page.waitForSelector('.challenge[data-ready]', { timeout: 30_000 });
-    const id = await page.getAttribute('.challenge', 'data-id'), { made } = site.gate.get(id), shown = Date.now(), wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    const id = await page.getAttribute('.challenge', 'data-id'), { made } = site.gate.get(id), shown = Date.now(), wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); // not innerWidth: on a phone that grows with a page that is too wide
     if (o.shots) { mkdirSync(join(out, 'shots'), { recursive: true }); await page.waitForTimeout(150); await page.locator('.challenge').screenshot({ path: join(out, 'shots', `${job.family}-${job.level}-${job.epoch}-${o.touch ? 'touch' : 'mouse'}-${o.lang}.png`) }); }
     if (wide > 0) errors.push(`the page is ${wide} px too wide`);
     const answer = await say[job.how]({ made, family: FAMILIES.get(job.family), rng: r, page, ask: await page.textContent('.challenge .ask') }); row.thought = Date.now() - shown;

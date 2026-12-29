@@ -30,6 +30,8 @@ export class Gate {
     return row;
   }
   get(id) { return this.#asked.get(id); }
+  /** Everything this visitor was asked and that is not over: what an inbox or a second device shows. */
+  of(session) { return [...this.#asked.values()].filter(row => row.session === session); }
   shown(id) { const row = this.#asked.get(id); if (row && row.shownAt === null) row.shownAt = this.clock(); }
 
   answer({ id, session, answer, trace = [], pointer = 'mouse', client = {} }) {
@@ -42,7 +44,7 @@ export class Gate {
       layers.fresh = now <= row.until;
       layers.once = !row.passed && row.answers < this.settings.tries;
       let judged = { right: false };
-      try { judged = family.judge(answer, made.truth, { took, trace, now, session, id }); layers.form = judged.form !== false; } catch { layers.form = false; }
+      try { judged = family.judge(answer, made.truth, { took, trace, now, session, id, client }); layers.form = judged.form !== false; } catch { layers.form = false; }
       layers.right = layers.form && judged.right === true; off = judged.off ?? null;
       layers.pace = took >= (family.levels[made.level - 1].atLeast ?? family.atLeast ?? 400);
       seen = look(Array.isArray(trace) ? trace : [], { pointer, asks: family.trace ?? 'something' });

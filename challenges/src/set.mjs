@@ -7,8 +7,6 @@ import { FAMILIES, compose } from './families.mjs';
 import { rng } from './rng.mjs';
 
 export const sha = data => createHash('sha256').update(data).digest('hex');
-/** Nothing to look at, listen to or think about: a set of questions has no use for them. */
-export const ASKS = [...FAMILIES.values()].filter(f => !['check', 'work', 'token'].includes(f.mode)).map(f => f.id);
 export const lines = file => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').filter(Boolean).map(l => JSON.parse(l)) : []);
 
 /** Everything a visitor is given, and nothing else: no seed, because the seed is the key. */

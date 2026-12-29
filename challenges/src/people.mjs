@@ -3,7 +3,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
 import { join } from 'node:path';
-import { FAMILIES, LEVELS } from './families.mjs';
+import { ASKS, LEVELS } from './families.mjs';
 import { rng } from './rng.mjs';
 
 export const CONSENT = '1';
@@ -11,7 +11,7 @@ const read = file => (existsSync(file) ? readFileSync(file, 'utf8').split('\n').
 
 export class People {
   /** `each`: challenges a person gets. No kind comes twice for one person: the second time would measure practice. */
-  constructor(folder, { each = 20, questions = null, lang = null, families = questions ? [...new Set(questions.map(q => q.family))].sort() : [...FAMILIES.values()].filter(f => !['silent', 'elsewhere'].includes(f.group)).map(f => f.id), epoch = 0, clock = Date.now } = {}) {
+  constructor(folder, { each = 20, questions = null, lang = null, families = questions ? [...new Set(questions.map(q => q.family))].sort() : ASKS, epoch = 0, clock = Date.now } = {}) {
     // `questions`: those of a frozen set, [{ id, family, level, seed, epoch }]. Then people get the very questions that models got, in the language of the set.
     mkdirSync(folder, { recursive: true }); Object.assign(this, { file: join(folder, 'people.jsonl'), each: Math.min(each, families.length), families, questions, lang, epoch, clock });
   }

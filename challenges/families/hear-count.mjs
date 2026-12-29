@@ -3,7 +3,7 @@ import { wav } from '../src/paint.mjs';
 const RATE = 16000;
 /** Tones in some noise: how many were high? For visitors who do not see the others, and as a family of its own. */
 export default {
-  id: 'hear-count', group: 'hear', mode: 'type', skills: ['hear', 'count'], senses: ['hearing'], instead: 'read-letters', atLeast: 900,
+  id: 'hear-count', group: 'hear', mode: 'type', skills: ['hear', 'count'], senses: ['hearing'], instead: 'text-logic', atLeast: 900,
   like: { 'W3C, Inaccessibility of CAPTCHA': 'sound output' },
   levels: [{ tones: 4, apart: 3, noise: 0 }, { tones: 5, apart: 2.4, noise: .04 }, { tones: 6, apart: 2, noise: .08 }, { tones: 8, apart: 1.7, noise: .14 }, { tones: 9, apart: 1.5, noise: .22 }],
   make({ rng, set, style }) {
