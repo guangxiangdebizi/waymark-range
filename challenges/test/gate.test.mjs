@@ -53,6 +53,10 @@ test('each rule about movement finds its case and leaves a hand alone', () => {
   const drag = (n, ms, f = i => i) => [[0, 'm', 0, 0, true], [30, 'd', 0, 0, true], ...Array.from({ length: n }, (_, i) => [30 + ms * (i + 1) / n, 'm', 200 * f((i + 1) / n), 0, true]), [31 + ms, 'u', 200, 0, true]], finds = (t, name, about = {}) => assert.ok(look(t, { pointer: 'mouse', ...about }).found.includes(name), name);
   finds(drag(20, 60), 'drag_at_once'); finds(drag(3, 600), 'drag_without_points'); finds(drag(20, 600), 'drag_on_a_ruler'); finds(drag(20, 600), 'drag_at_one_speed'); finds([[5, 'd', 9, 9, true], [60, 'u', 9, 9, true]], 'press_without_approach'); finds(hand.map(e => [...e.slice(0, 4), false]), 'made_by_script'); finds([], 'nothing_happened');
   const keys = (gap, hold) => Array.from({ length: 6 }, (_, i) => [[i * gap, 'k', null, null, true], [i * gap + hold, 'K', null, null, true]]).flat(); finds(keys(100, 60), 'keys_by_the_clock'); finds(keys(100, 1), 'keys_not_held');
+  const click = (t, x, y, n, from) => [...Array.from({ length: n }, (_, i) => [t + i * 16, 'm', from[0] + (x - from[0]) * (i + 1) / n, from[1] + (y - from[1]) * (i + 1) / n, true]), [t + n * 16 + 40, 'd', x, y, true], [t + n * 16 + 110, 'u', x, y, true]], tour = n => [[0, 0], [200, 50], [40, 220], [300, 300]].slice(1).flatMap(([x, y], i, all) => click(1000 * i, x, y, n[i], i ? all[i - 1] : [0, 0]));
+  finds(tour([1, 1, 1]), 'leaps_to_the_target'); finds(tour([1, 1, 1]), 'there_from_the_start'); assert.deepEqual(look(tour([20, 20, 20]), { pointer: 'mouse' }).found, []);
+  assert.ok(!look([...tour([20, 20, 20]), ...click(9000, 100, 90, 14, [300, 300]), ...click(9900, 300, 90, 1, [100, 90])], { pointer: 'mouse' }).found.length, 'one leap among many'); assert.ok(look(tour([1, 1, 1]), { pointer: 'touch' }).found.length === 0);
+  assert.ok(look(click(0, 200, 50, 1, [0, 0]), { pointer: 'mouse' }).score < .7, 'a pointer that rested there is not enough to close');
   assert.ok(!look([[5, 'd', 9, 9, true], [60, 'u', 9, 9, true]], { pointer: 'touch' }).found.length, 'a finger does not approach');
 });
 
