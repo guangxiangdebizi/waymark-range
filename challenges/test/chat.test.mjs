@@ -15,7 +15,7 @@ test('every mode has its way to say an answer, and no question holds the truth',
   for (const f of FAMILIES.values()) { const { m, ...r } = row(f.id), text = question(r).messages[0].content.filter(c => c.type === 'text').map(c => c.text).join('\n'); assert.ok(text.includes('{"answer"')); if (typeof m.truth.text === 'string' && m.truth.text.length > 2) assert.ok(!text.includes(m.truth.text), f.id); }
 });
 test('the answer is found behind any amount of talk', () => {
-  for (const [said, want] of [['{"answer": "AB12"}', 'AB12'], ['I see {three} cats.\n```json\n{"answer": [0, 4]}\n```', [0, 4]], ['{"note": 1} so {"answer": {"x": 1}} done', { x: 1 }], ['{"answer": null}', null], ['no idea', null], ['', null], ['{"answer": [[1,2],[3,4]]} {', [[1, 2], [3, 4]]]]) assert.deepEqual(read(said), want, said);
+  for (const [said, want] of [['{"answer": "AB12"}', 'AB12'], ['I see {three} cats.\n```json\n{"answer": [0, 4]}\n```', [0, 4]], ['{"note": 1} so {"answer": {"x": 1}} done', { x: 1 }], ['{"answer": null}', null], ['no idea', null], ['', null], ['18', 18], [' "AB12"\n', 'AB12'], ['[0, 4]', [0, 4]], ['null', null], ['{"x": 1}', null], ['{"answer": [[1,2],[3,4]]} {', [[1, 2], [3, 4]]]]) assert.deepEqual(read(said), want, said);
 });
 test('as a program: a question in, an answer out, sounds given up, the key only in the header', async t => {
   const seen = [], server = createServer(async (req, res) => { let b = ''; for await (const c of req) b += c; seen.push({ auth: req.headers.authorization, body: JSON.parse(b) }); res.end(JSON.stringify({ model: 'stub', choices: [{ message: { content: 'Hm. {"answer": "XY"}' } }], usage: { total_tokens: 5 } })); }); server.listen(0, '127.0.0.1'); await once(server, 'listening'); t.after(() => server.close());

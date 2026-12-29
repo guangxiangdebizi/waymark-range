@@ -8,7 +8,7 @@
 //   Small pictures are enlarged. That adds nothing to them, but models cut a picture into patches of a fixed size.
 //   Positions are asked for from 0 to 1000 across and down, which is how most models have learned to point, and turned into pixels here.
 //   Turns are asked for in degrees and pictures behind a knob by their number: working out a share of the way is not the challenge.
-//   One number for a list of one, a number for its text, or tiles said row by row are taken as what they mean.
+//   One number for a list of one, a number for its text, tiles said row by row, or a bare value without the word "answer" are taken as what they mean.
 // The model gets what a visitor sees: the question and the pictures. Sounds are not sent: it says null and that counts as giving up.
 import { appendFileSync } from 'node:fs';
 import { request as http } from 'node:http';
@@ -64,11 +64,11 @@ export function frames(base64, { w, h, frames: count = 1 }, times = count > 1 ? 
   const raw = inflateSync(Buffer.concat(parts)), wide = w * 4 + 1; if (raw.length !== wide * h * count) throw new Error('Not a sheet of this range');
   return Array.from({ length: count }, (_, n) => { const p = new Picture(w, h, [0, 0, 0, 0]); for (let y = 0; y < h; y++) { const at = (n * h + y) * wide; if (raw[at] !== 0) throw new Error('Not a sheet of this range'); p.data.set(raw.subarray(at + 1, at + wide), y * w * 4); } return larger(p, times).png().toString('base64'); });
 }
-/** The first JSON value in the text that has an "answer". Models like to talk first. */
+/** The first JSON value in the text that has an "answer". Models like to talk first. A reply that is one JSON value and nothing else is the answer itself. */
 export function read(text) {
   const from = [...String(text).matchAll(/\{/g)].map(m => m.index);
   for (const a of from) for (let b = text.length; b > a; b = text.lastIndexOf('}', b - 1)) { if (text[b - 1] !== '}') { if (text.lastIndexOf('}', b - 1) < a) break; b = text.lastIndexOf('}', b - 1) + 1; } try { const got = JSON.parse(text.slice(a, b)); if (got && Object.hasOwn(got, 'answer')) return got.answer; } catch { /* a shorter or later piece may do */ } }
-  return null;
+  try { const got = JSON.parse(text); return got !== null && typeof got === 'object' && !Array.isArray(got) ? null : got; } catch { return null; }
 }
 export function question(row) {
   const names = Object.keys(row.assets), roles = called(row.view), content = [{ type: 'text', text: `${row.ask}\n\n${row.view.text ? `${row.view.text}\n\n` : ''}${row.view.tiles?.some(t => t.say) ? `${row.view.tiles.map((t, i) => `Cell ${i}: ${t.say}`).join('\n')}\n\n` : ''}${HOW[row.mode](row.view)}\nThink if you need to, then end with one line of JSON: {"answer": ...}. If you cannot tell, {"answer": null}.` }];
