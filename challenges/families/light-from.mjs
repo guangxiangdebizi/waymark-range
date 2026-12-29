@@ -11,12 +11,13 @@ const SOLIDS = {
   tent: h => ({ r: .36, parts: [[[-.33, 0, -.33], [.33, 0, -.33], [.33, 0, .33], [-.33, 0, .33], [0, -h, 0]]] }),
   box: h => ({ r: .3, box: [.26, h], parts: [[-1, 1].flatMap(x => [-1, 1].flatMap(z => [0, -h].map(y => [x * .26, y, z * .26])))] }),
 };
-const turn = (a, [x, y, z]) => [x * Math.cos(a) - z * Math.sin(a), y, x * Math.sin(a) + z * Math.cos(a)], UNIT = 33, PITCH = .86;
+const turn = (a, [x, y, z]) => [x * Math.cos(a) - z * Math.sin(a), y, x * Math.sin(a) + z * Math.cos(a)], PITCH = .86;
 /** One scene. `sides[i]` is where the shadow of solid i falls to, in radians on the ground. */
 function scene(w, h, rng, style, sides, long) {
-  const t = tones(style), p = ground(new Picture(w, h, t.panel), rng, style, .6), cam = camera(0, PITCH, w / 2, h / 2 + 8, UNIT), wide = w / UNIT / 2 - .55, deep = (h / 2 - 23) / UNIT / Math.sin(PITCH); let things, best = null;
+  // Three solids are drawn smaller: they need room for their shadows.
+  const UNIT = sides.length > 2 ? 26 : 33, t = tones(style), p = ground(new Picture(w, h, t.panel), rng, style, .6), cam = camera(0, PITCH, w / 2, h / 2 + UNIT * .24, UNIT), wide = w / UNIT / 2 - .55, deep = (h / 2 - UNIT * .7) / UNIT / Math.sin(PITCH); let things, best = null;
   // No solid stands in the shadow of another, and shadows end inside the picture where that can be had.
-  for (let tries = 0; tries < 120; tries++) {
+  for (let tries = 0; tries < 300; tries++) {
     things = sides.map(side => { const tall = .72 + rng.next() * .4; return { ...SOLIDS[rng.pick(Object.keys(SOLIDS))](tall), tall, side, at: [(rng.next() * 2 - 1) * wide, 0, (rng.next() * 2 - 1) * deep], spin: rng.next() * 1.5, hue: rng.int(0, 359) }; });
     const ends = things.map(s => [s.at[0] + Math.cos(s.side) * s.tall * long, s.at[2] + Math.sin(s.side) * s.tall * long]), clash = things.some((a, i) => things.some((b, k) => i !== k && (Math.hypot(a.at[0] - b.at[0], a.at[2] - b.at[2]) < a.r + b.r + .25 || nearest([[a.at[0], a.at[2]], ends[i]], [b.at[0], b.at[2]]).off < a.r + b.r + .08))), out = Math.max(...ends.map(([x, z]) => Math.max(Math.abs(x) - wide - .3, Math.abs(z) - deep - .1, 0)));
     if (!clash && (!best || out < best.out)) best = { out, things }; if (best && best.out === 0) break;
