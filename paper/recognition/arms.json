@@ -1,0 +1,19 @@
+{
+  "waymark-0.41.0": {
+    "role": "existing",
+    "expects": { "waymark": "0.41.0" },
+    "command": ["{python}", "{here}/components/waymark.py", "--waymark", "{waymark}", "--gap", "as-shipped"],
+    "files": ["{here}/components/waymark.py", "{waymark}/python/ocr_worker.py", "{waymark}/src/challenge/localSolvers.ts", "{waymark}/src/capabilities/providers/DdddOcrWorker.ts"]
+  },
+  "waymark-0.41.0-gapfix": {
+    "role": "candidate",
+    "expects": { "waymark": "0.41.0" },
+    "command": ["{python}", "{here}/components/waymark.py", "--waymark", "{waymark}", "--gap", "corrected"],
+    "files": ["{here}/components/waymark.py", "{waymark}/python/ocr_worker.py", "{waymark}/src/challenge/localSolvers.ts", "{waymark}/src/capabilities/providers/DdddOcrWorker.ts"]
+  },
+  "reference": {
+    "role": "baseline",
+    "command": ["{python}", "{here}/components/reference.py", "--font", "{fonts}/simsun.ttc"],
+    "files": ["{here}/components/reference.py"]
+  }
+}

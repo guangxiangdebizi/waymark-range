@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Add [paper experiments](paper/README.md): paired representation recounts, measured tool-reply traffic, full-size cost plans and evidence checks, interruption outcomes, long-run collection and offline field cohorts. Separate software checks, scheduled units and completed observations.
+- Add [first-answer recognition](paper/recognition/README.md) (E5b): 900 pictures drawn here in three kinds, frozen components, one question each, and counts that keep refusals and unknown outcomes. Offline only.
 
 - Add 12 quote-revisit jobs and six draft-interruption jobs for Waymark and Playwright. Check the decision, state transition, requests and actual writes separately.
 - Add [campaigns](work/CAMPAIGNS.md) with configurable factors, frozen baselines, failure-triggered follow-ups, held-out seeds and matched build comparisons.
